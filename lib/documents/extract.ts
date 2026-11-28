@@ -71,7 +71,7 @@ export function extractCsv(bytes: Uint8Array): string {
     defval: "",
   });
   if (rows.length === 0) {
-    throw new Error("CSV berisi tidak ada baris data.");
+    throw new Error("This CSV has no data rows.");
   }
   return sheetToGfm(rows);
 }
