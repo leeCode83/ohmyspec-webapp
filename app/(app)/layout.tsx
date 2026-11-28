@@ -36,7 +36,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex min-h-dvh">
       <AppSidebar workspaces={workspaces} userName={userName} />
-      <main className="min-w-0 flex-1">{children}</main>
+      {/* pt-14 clears the fixed reveal button on mobile (it overlaps page
+          headings below lg); on lg+ pages are centered, so no offset. */}
+      <main className="min-w-0 flex-1 pt-14 lg:pt-0">{children}</main>
     </div>
   );
 }
