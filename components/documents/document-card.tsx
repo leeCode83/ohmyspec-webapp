@@ -4,8 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DocumentSummary } from "@/lib/documents/queries";
 import { formatRelativeTime } from "@/lib/utils";
 
-/** Mono chip text per document type (dashboard shell spec §4). */
-const TYPE_LABELS: Record<DocumentSummary["type"], string> = {
+/** Mono chip text per document type (dashboard shell spec §4). Shared by the /d/[id] page. */
+export const TYPE_LABELS: Record<DocumentSummary["type"], string> = {
   spec: "SPEC",
   urs: "URS",
   plan: "PLAN",

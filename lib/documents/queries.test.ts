@@ -100,6 +100,7 @@ const ROW_OBJECT_EMBED = {
   type: "spec",
   updated_at: "2026-11-27T10:00:00Z",
   workspace_id: "ws-1",
+  content_md: "# PRD\nDraft isi dokumen.",
   workspaces: { name: "Studio Proyek" },
 };
 
@@ -247,6 +248,7 @@ describe("getDocument", () => {
       updatedAt: "2026-11-27T10:00:00Z",
       workspaceId: "ws-1",
       workspaceName: "Studio Proyek",
+      contentMd: "# PRD\nDraft isi dokumen.",
     });
     expect(builder.calls.map((c) => c.method)).toEqual([
       "from",

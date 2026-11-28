@@ -13,6 +13,11 @@ export interface DocumentSummary {
   workspaceName: string;
 }
 
+/** A single document as shown on /d/[id]: the summary plus its markdown body. */
+export interface DocumentDetail extends DocumentSummary {
+  contentMd: string;
+}
+
 const DOCUMENT_COLUMNS =
   "id, title, type, updated_at, workspace_id, workspaces!inner(name)";
 
@@ -104,18 +109,19 @@ export async function getWorkspaceDocuments(
 }
 
 /**
- * Fetches one live document with its workspace name (spec §3). Absent or
- * soft-deleted rows (RLS hides those) yield null — callers notFound().
+ * Fetches one live document with its workspace name and markdown body
+ * (spec §3). Absent or soft-deleted rows (RLS hides those) yield null —
+ * callers notFound().
  *
  * @param id The document id.
- * @returns The document summary, or null when it does not exist for the caller.
+ * @returns The document detail, or null when it does not exist for the caller.
  */
-export async function getDocument(id: string): Promise<DocumentSummary | null> {
+export async function getDocument(id: string): Promise<DocumentDetail | null> {
   const supabase = await createClient();
 
   const { data, error } = await supabase
     .from("documents")
-    .select(DOCUMENT_COLUMNS)
+    .select(`${DOCUMENT_COLUMNS}, content_md`)
     .is("deleted_at", null)
     .eq("id", id)
     .limit(1)
@@ -123,5 +129,7 @@ export async function getDocument(id: string): Promise<DocumentSummary | null> {
 
   if (error) throw error;
 
-  return data ? toSummary(data) : null;
+  return data
+    ? { ...toSummary(data), contentMd: data.content_md ?? "" }
+    : null;
 }
