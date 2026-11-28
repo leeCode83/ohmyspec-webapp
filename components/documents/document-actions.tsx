@@ -1,24 +1,37 @@
 "use client";
 
+import { Download } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { downloadImportedOriginal, originalFileName } from "@/lib/documents/download";
 import { deleteDocument, renameDocument } from "@/lib/documents/mutations";
 import { createBrowserClient } from "@/lib/supabase/browser";
 
 /**
- * Rename + delete controls for the document page (spec §4 row /d/[id]).
+ * Rename + delete controls for the document page (spec §4 row /d/[id]),
+ * plus the original-file download for imported documents (import spec §2).
  * Pattern copied from RenameWorkspaceForm: inline form with an outline
- * save button, and a destructive ConfirmDialog. Mutations already return
- * toUserMessage-mapped text, so failures render `result.message` inline —
- * no toasts (the app has no toaster).
+ * save button, and a destructive ConfirmDialog. Mutations and the download
+ * seam already return toUserMessage-mapped text, so failures render
+ * `result.message` inline — no toasts (the app has no toaster).
  */
-export function DocumentActions({ id, title }: { id: string; title: string }) {
+export function DocumentActions({
+  id,
+  title,
+  storagePath,
+}: {
+  id: string;
+  title: string;
+  /** Storage path of the imported original; when set, a download control is shown. */
+  storagePath?: string | null;
+}) {
   const router = useRouter();
   const [name, setName] = useState(title);
   const [renaming, setRenaming] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleRename(event: React.FormEvent<HTMLFormElement>) {
@@ -38,8 +51,48 @@ export function DocumentActions({ id, title }: { id: string; title: string }) {
     router.refresh(); // re-render the server page with the new title
   }
 
+  /**
+   * Downloads the untouched original through the storage-backed seam and
+   * hands the blob to the browser as a one-shot <a download> click.
+   */
+  async function handleDownload() {
+    if (!storagePath) return;
+    setError(null);
+    setDownloading(true);
+    const result = await downloadImportedOriginal(
+      createBrowserClient(),
+      storagePath,
+    );
+    setDownloading(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    const url = URL.createObjectURL(result.blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = originalFileName(storagePath);
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-2">
+      {storagePath && (
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={downloading}
+            onClick={handleDownload}
+          >
+            <Download aria-hidden />
+            {downloading ? "Mengunduh…" : "Unduh"}
+          </Button>
+        </div>
+      )}
       <form onSubmit={handleRename} className="flex items-center gap-2">
         <Input
           value={name}

@@ -17,6 +17,9 @@ const ROW_OBJECT_EMBED = {
   updated_at: "2026-11-27T10:00:00Z",
   workspace_id: "ws-1",
   content_md: "# PRD\nDraft isi dokumen.",
+  source: "native",
+  file_type: null,
+  storage_path: null,
   workspaces: { name: "Studio Proyek" },
 };
 
@@ -159,6 +162,9 @@ describe("getDocument", () => {
       workspaceId: "ws-1",
       workspaceName: "Studio Proyek",
       contentMd: "# PRD\nDraft isi dokumen.",
+      source: "native",
+      fileType: null,
+      storagePath: null,
     });
     expect(builder.calls.map((c) => c.method)).toEqual([
       "from",
@@ -168,8 +174,39 @@ describe("getDocument", () => {
       "limit",
       "maybeSingle",
     ]);
+    expect(callFor(builder, "select").args).toEqual([
+      "id, title, type, updated_at, workspace_id, workspaces!inner(name), content_md, source, file_type, storage_path",
+    ]);
     expect(callFor(builder, "eq").args).toEqual(["id", "doc-1"]);
     expect(callFor(builder, "limit").args).toEqual([1]);
+  });
+
+  it("maps an imported row's provenance fields to camelCase", async () => {
+    mockServerClient(USER, {
+      data: {
+        ...ROW_OBJECT_EMBED,
+        content_md: "# Ringkasan\nTeks hasil ekstraksi.",
+        source: "imported",
+        file_type: "xlsx",
+        storage_path: "imports/ws/doc/sample.xlsx",
+      },
+      error: null,
+    });
+
+    const result = await getDocument("doc-1");
+
+    expect(result).toEqual({
+      id: "doc-1",
+      title: "PRD Sistem Absensi",
+      type: "spec",
+      updatedAt: "2026-11-27T10:00:00Z",
+      workspaceId: "ws-1",
+      workspaceName: "Studio Proyek",
+      contentMd: "# Ringkasan\nTeks hasil ekstraksi.",
+      source: "imported",
+      fileType: "xlsx",
+      storagePath: "imports/ws/doc/sample.xlsx",
+    });
   });
 
   it("returns null when the document is absent", async () => {

@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TYPE_ICONS, TYPE_LABELS } from "@/components/documents/document-card";
 import { DocumentActions } from "@/components/documents/document-actions";
+import { MarkdownPreview } from "@/components/documents/markdown-preview";
 import { Badge } from "@/components/ui/badge";
+import { originalFileName } from "@/lib/documents/download";
 import { getDocument } from "@/lib/documents/queries";
 import { formatRelativeTime } from "@/lib/utils";
 
@@ -45,12 +47,20 @@ export default async function DocumentPage({
           <Badge variant="secondary" className="type-label">
             {TYPE_LABELS[doc.type]}
           </Badge>
+          {doc.source === "imported" && doc.storagePath && (
+            <>
+              <Badge variant="secondary" className="type-label">
+                IMPOR
+              </Badge>
+              <span className="type-label">{originalFileName(doc.storagePath)}</span>
+            </>
+          )}
           <span className="type-label">{formatRelativeTime(doc.updatedAt)}</span>
         </div>
       </header>
-      <DocumentActions id={doc.id} title={doc.title} />
+      <DocumentActions id={doc.id} title={doc.title} storagePath={doc.storagePath} />
       {doc.contentMd ? (
-        <pre className="font-mono text-sm whitespace-pre-wrap">{doc.contentMd}</pre>
+        <MarkdownPreview content={doc.contentMd} />
       ) : (
         <p className="text-sm text-muted-foreground">
           Dokumen masih kosong. Editor sedang dikembangkan.
