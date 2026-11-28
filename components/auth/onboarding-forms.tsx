@@ -51,7 +51,7 @@ export function OnboardingForms() {
       setCreateError(error);
       return;
     }
-    router.push("/"); // dashboard
+    router.push("/dashboard");
   }
 
   async function handleJoin(event: React.FormEvent<HTMLFormElement>) {

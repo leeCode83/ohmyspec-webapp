@@ -13,7 +13,8 @@ const EMAIL_RE = /\S+@\S+\.\S+/;
 /**
  * Login form (spec §2.2). Invalid credentials surface the Supabase Auth
  * built-in message inline. On success the user lands on their ?next target
- * or "/" (which gates itself to onboarding when they have no workspace).
+ * or "/dashboard" (spec §1), which gates itself to onboarding when they
+ * have no workspace.
  *
  * @param next Raw ?next value; validated here via the shared helper.
  */
@@ -39,7 +40,7 @@ export function LoginForm({ next }: { next: string | null }) {
       setError(loginError.message);
       return;
     }
-    router.push(safeNextPath(next ?? undefined) ?? "/");
+    router.push(safeNextPath(next ?? undefined) ?? "/dashboard");
     router.refresh();
   }
 

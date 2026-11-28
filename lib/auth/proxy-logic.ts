@@ -14,11 +14,14 @@ export function resolveAuthRedirect(
 ): string | null {
   const isAuthPage = pathname === "/auth/login" || pathname === "/auth/signup";
   if (isAuthPage) {
-    return isAuthenticated ? "/" : null;
+    return isAuthenticated ? "/dashboard" : null;
   }
 
   const needsAuth =
-    pathname.startsWith("/w/") || pathname === "/onboarding";
+    pathname === "/dashboard" ||
+    pathname.startsWith("/d/") ||
+    pathname.startsWith("/w/") ||
+    pathname === "/onboarding";
   if (!isAuthenticated && needsAuth) {
     return `/auth/login?next=${encodeURIComponent(pathname)}`;
   }

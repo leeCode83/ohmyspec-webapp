@@ -6,9 +6,9 @@ describe("resolveAuthRedirect", () => {
     expect(resolveAuthRedirect("/", false)).toBeNull();
   });
 
-  it("bounces authenticated users away from auth pages", () => {
-    expect(resolveAuthRedirect("/auth/login", true)).toBe("/");
-    expect(resolveAuthRedirect("/auth/signup", true)).toBe("/");
+  it("bounces authenticated users from auth pages to /dashboard", () => {
+    expect(resolveAuthRedirect("/auth/login", true)).toBe("/dashboard");
+    expect(resolveAuthRedirect("/auth/signup", true)).toBe("/dashboard");
   });
 
   it("keeps anonymous users on auth pages", () => {
@@ -24,6 +24,15 @@ describe("resolveAuthRedirect", () => {
     );
   });
 
+  it("gates the dashboard and document pages for anonymous users", () => {
+    expect(resolveAuthRedirect("/dashboard", false)).toBe(
+      "/auth/login?next=%2Fdashboard",
+    );
+    expect(resolveAuthRedirect("/d/doc-9", false)).toBe(
+      "/auth/login?next=%2Fd%2Fdoc-9",
+    );
+  });
+
   it("lets the join page through in both states", () => {
     expect(resolveAuthRedirect("/join/CODE123", false)).toBeNull();
     expect(resolveAuthRedirect("/join/CODE123", true)).toBeNull();
@@ -32,5 +41,7 @@ describe("resolveAuthRedirect", () => {
   it("never redirects authenticated users elsewhere", () => {
     expect(resolveAuthRedirect("/onboarding", true)).toBeNull();
     expect(resolveAuthRedirect("/w/abc", true)).toBeNull();
+    expect(resolveAuthRedirect("/dashboard", true)).toBeNull();
+    expect(resolveAuthRedirect("/d/doc-9", true)).toBeNull();
   });
 });
