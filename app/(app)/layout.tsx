@@ -1,37 +1,20 @@
-import { redirect } from "next/navigation";
 import { AppSidebar } from "@/components/app/app-sidebar";
-import { createClient } from "@/lib/supabase/server";
+import { getProfileName } from "@/lib/auth/profile";
 import { getMyWorkspaces } from "@/lib/workspaces/queries";
 
 /**
- * Gate for the authenticated area (spec §1): zero workspaces → onboarding.
- * This is UX routing, not authorization — RLS remains the sole
- * authorization layer. proxy.ts already ensured the visitor is
- * authenticated; the profile read below is display-only (sidebar footer
- * name). getMyWorkspaces is wrapped in React cache(), so this call and the
- * /dashboard page's share one query per request (spec §2).
+ * Authenticated shell (dashboard shell spec §2): workspaces for the sidebar
+ * and the display name for its footer. No zero-workspace gate here anymore
+ * (revision v2 §8) — /dashboard owns the empty state, and RLS turns direct
+ * /w/[id] or /d/[id] hits without membership into a plain notFound().
+ * getMyWorkspaces + getProfileName are React cache()d, so this layout and
+ * the /dashboard page dedupe each to one query per request.
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const workspaces = await getMyWorkspaces();
-  if (workspaces.length === 0) {
-    redirect("/onboarding");
-  }
-
-  // Display name for the sidebar footer (spec §2); empty when the profile
-  // row is missing so the footer degrades to just the sign-out control.
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  let userName = "";
-  if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("name")
-      .eq("id", user.id)
-      .maybeSingle();
-    userName = profile?.name ?? "";
-  }
+  const [workspaces, userName] = await Promise.all([
+    getMyWorkspaces(),
+    getProfileName(),
+  ]);
 
   return (
     <div className="flex min-h-dvh">
