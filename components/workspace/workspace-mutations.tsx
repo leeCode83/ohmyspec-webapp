@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { createBrowserClient } from "@/lib/supabase/browser";
+import { leaveWorkspace, removeMember } from "@/lib/workspaces/mutations";
 import { shouldShowTechnicalDetails, toUserMessage } from "@/lib/auth/errors";
 
 /**
@@ -58,14 +59,13 @@ export function RemoveMemberButton({
         destructive
         onConfirm={async () => {
           setError(null);
-          const supabase = createBrowserClient();
-          const { error: rpcError } = await supabase.rpc("remove_member", {
-            ws: workspaceId,
-            user_id: userId,
+          const result = await removeMember(createBrowserClient(), {
+            workspaceId,
+            userId,
           });
-          if (rpcError) {
-            setError(rpcError);
-            return rpcError.message;
+          if (!result.ok) {
+            setError(result.error);
+            return result.error.message;
           }
           router.refresh();
           return null;
@@ -101,14 +101,10 @@ export function LeaveWorkspaceButton({ workspaceId }: { workspaceId: string }) {
             data: { user },
           } = await supabase.auth.getUser();
           if (!user) return "Signed out";
-          const { error: deleteError } = await supabase
-            .from("workspace_members")
-            .delete()
-            .eq("workspace_id", workspaceId)
-            .eq("user_id", user.id);
-          if (deleteError) {
-            setError(deleteError);
-            return deleteError.message;
+          const result = await leaveWorkspace(supabase, workspaceId, user.id);
+          if (!result.ok) {
+            setError(result.error);
+            return result.error.message;
           }
           router.push("/");
           return null;

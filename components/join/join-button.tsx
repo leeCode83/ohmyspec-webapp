@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { createBrowserClient } from "@/lib/supabase/browser";
+import { joinWorkspace } from "@/lib/workspaces/mutations";
 import { shouldShowTechnicalDetails, toUserMessage } from "@/lib/auth/errors";
 
 /**
@@ -29,13 +30,10 @@ export function JoinButton({
   async function handleJoin() {
     setError(null);
     setPending(true);
-    const supabase = createBrowserClient();
-    const { error: joinError } = await supabase.rpc("join_workspace", {
-      p_invite_code: inviteCode,
-    });
+    const result = await joinWorkspace(createBrowserClient(), { inviteCode });
     setPending(false);
-    if (joinError) {
-      setError(joinError);
+    if (!result.ok) {
+      setError(result.error);
       return;
     }
     router.push(`/w/${workspaceId}`);

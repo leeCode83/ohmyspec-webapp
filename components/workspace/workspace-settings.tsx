@@ -6,6 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { createBrowserClient } from "@/lib/supabase/browser";
+import {
+  deleteWorkspace,
+  renameWorkspace,
+} from "@/lib/workspaces/mutations";
 import { shouldShowTechnicalDetails, toUserMessage } from "@/lib/auth/errors";
 
 /** Shared inline error rendering for the settings actions (audit F6). */
@@ -44,14 +48,13 @@ export function RenameWorkspaceForm({
     event.preventDefault();
     setError(null);
     setPending(true);
-    const supabase = createBrowserClient();
-    const { error: updateError } = await supabase
-      .from("workspaces")
-      .update({ name: name.trim() })
-      .eq("id", workspaceId);
+    const result = await renameWorkspace(createBrowserClient(), {
+      id: workspaceId,
+      name,
+    });
     setPending(false);
-    if (updateError) {
-      setError(updateError);
+    if (!result.ok) {
+      setError(result.error);
       return;
     }
     router.refresh();
@@ -89,13 +92,10 @@ export function DeleteWorkspaceZone({ workspaceId }: { workspaceId: string }) {
         destructive
         onConfirm={async () => {
           setError(null);
-          const supabase = createBrowserClient();
-          const { error: rpcError } = await supabase.rpc("delete_workspace", {
-            ws: workspaceId,
-          });
-          if (rpcError) {
-            setError(rpcError);
-            return rpcError.message;
+          const result = await deleteWorkspace(createBrowserClient(), workspaceId);
+          if (!result.ok) {
+            setError(result.error);
+            return result.error.message;
           }
           router.push("/dashboard");
           return null;

@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createBrowserClient } from "@/lib/supabase/browser";
+import { joinWorkspace } from "@/lib/workspaces/mutations";
 import { shouldShowTechnicalDetails, toUserMessage } from "@/lib/auth/errors";
 
 /**
@@ -33,18 +34,17 @@ export function JoinWorkspaceDialog() {
     event.preventDefault();
     setError(null);
     setPending(true);
-    const supabase = createBrowserClient();
-    const { data, error: rpcError } = await supabase.rpc("join_workspace", {
-      p_invite_code: inviteCode.trim(),
+    const result = await joinWorkspace(createBrowserClient(), {
+      inviteCode: inviteCode.trim(),
     });
     setPending(false);
-    if (rpcError) {
-      setError(rpcError);
+    if (!result.ok) {
+      setError(result.error);
       return;
     }
     setOpen(false);
     setInviteCode("");
-    router.push(`/w/${data}`);
+    router.push(`/w/${result.id}`);
     router.refresh();
   }
 

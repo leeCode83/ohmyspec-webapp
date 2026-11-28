@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createBrowserClient } from "@/lib/supabase/browser";
+import { createWorkspace } from "@/lib/workspaces/mutations";
 import { shouldShowTechnicalDetails, toUserMessage } from "@/lib/auth/errors";
 
 /**
@@ -43,13 +44,10 @@ export function CreateWorkspaceDialog({
     event.preventDefault();
     setError(null);
     setPending(true);
-    const supabase = createBrowserClient();
-    const { error: rpcError } = await supabase.rpc("create_workspace", {
-      p_name: name,
-    });
+    const result = await createWorkspace(createBrowserClient(), { name });
     setPending(false);
-    if (rpcError) {
-      setError(rpcError);
+    if (!result.ok) {
+      setError(result.error);
       return;
     }
     setOpen(false);
