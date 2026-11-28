@@ -52,3 +52,27 @@ export const getMyWorkspaces = cache(
     });
   },
 );
+
+/** Live document count per workspace id (revision v2 §8, real data only). */
+export type WorkspaceDocumentCounts = Record<string, number>;
+
+/**
+ * Counts live documents per workspace (spec §8): one RLS-scoped read of the
+ * caller's documents (soft-deleted filtered) grouped client-side — no embed
+ * and no per-workspace round trip. Rows the caller cannot see never arrive,
+ * so RLS alone keeps the counts honest.
+ */
+export async function getWorkspaceDocumentCounts(): Promise<WorkspaceDocumentCounts> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("documents")
+    .select("workspace_id")
+    .is("deleted_at", null);
+
+  if (error) throw error;
+
+  return (data ?? []).reduce<WorkspaceDocumentCounts>((counts, row) => {
+    counts[row.workspace_id] = (counts[row.workspace_id] ?? 0) + 1;
+    return counts;
+  }, {});
+}
