@@ -73,11 +73,12 @@ export function InvitePanel({ workspaceId }: { workspaceId: string }) {
         </div>
         <div className="mt-3">
           <ConfirmDialog
-            trigger={<Button variant="destructive">Regenerate</Button>}
+            // Neutral styling: regenerating invalidates old links but destroys
+            // no data, so the destructive red would read as a danger action.
+            trigger={<Button variant="outline">Regenerate</Button>}
             title="Regenerate invite code?"
             description="Old invite links stop working immediately."
             confirmLabel="Regenerate"
-            destructive
             onConfirm={regenerate}
           />
         </div>
