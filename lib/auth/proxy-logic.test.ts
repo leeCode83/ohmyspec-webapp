@@ -16,9 +16,6 @@ describe("resolveAuthRedirect", () => {
   });
 
   it("bounces anonymous users from gated routes with a next param", () => {
-    expect(resolveAuthRedirect("/onboarding", false)).toBe(
-      "/auth/login?next=%2Fonboarding",
-    );
     expect(resolveAuthRedirect("/w/abc-123", false)).toBe(
       "/auth/login?next=%2Fw%2Fabc-123",
     );
@@ -38,8 +35,12 @@ describe("resolveAuthRedirect", () => {
     expect(resolveAuthRedirect("/join/CODE123", true)).toBeNull();
   });
 
-  it("never redirects authenticated users elsewhere", () => {
+  it("lets the removed onboarding route through in both states", () => {
+    expect(resolveAuthRedirect("/onboarding", false)).toBeNull();
     expect(resolveAuthRedirect("/onboarding", true)).toBeNull();
+  });
+
+  it("never redirects authenticated users elsewhere", () => {
     expect(resolveAuthRedirect("/w/abc", true)).toBeNull();
     expect(resolveAuthRedirect("/dashboard", true)).toBeNull();
     expect(resolveAuthRedirect("/d/doc-9", true)).toBeNull();

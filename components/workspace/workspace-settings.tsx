@@ -73,8 +73,7 @@ export function RenameWorkspaceForm({
 /**
  * Owner danger zone (spec §2.7): one-way soft delete. The dialog states
  * that all data becomes inaccessible; after the RPC the workspace
- * disappears from all lists and the owner is routed to the dashboard
- * (which bounces them to onboarding if it was their last workspace).
+ * disappears from all lists and the owner is routed to the dashboard.
  */
 export function DeleteWorkspaceZone({ workspaceId }: { workspaceId: string }) {
   const router = useRouter();

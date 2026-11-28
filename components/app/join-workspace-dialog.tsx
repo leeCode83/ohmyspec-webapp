@@ -18,9 +18,9 @@ import { shouldShowTechnicalDetails, toUserMessage } from "@/lib/auth/errors";
 
 /**
  * "Gabung pakai kode" entry point in the sidebar (spec §2): dialog with an
- * invite-code input → join_workspace RPC → the joined workspace. Same RPC
- * pattern as the onboarding join path (onboarding-forms.tsx); the refresh
- * after push re-runs the layout so the sidebar lists the new workspace.
+ * invite-code input → join_workspace RPC → the joined workspace; the
+ * refresh after push re-runs the layout so the sidebar lists the new
+ * workspace.
  */
 export function JoinWorkspaceDialog() {
   const router = useRouter();

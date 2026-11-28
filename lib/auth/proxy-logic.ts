@@ -1,7 +1,7 @@
 /**
- * The dumb auth routing decision for proxy.ts (spec §1): authenticated vs
- * anonymous only. It NEVER queries business tables — workspace gating
- * lives in server layouts, onboarding gating in the pages themselves.
+ * The dumb auth routing decision for proxy.ts (spec §1, revision v2):
+ * authenticated vs anonymous only. It NEVER queries business tables —
+ * workspace gating lives in server layouts, the pages themselves.
  * Pure function so it is unit-testable without Next.js.
  *
  * @param pathname The request pathname.
@@ -20,8 +20,7 @@ export function resolveAuthRedirect(
   const needsAuth =
     pathname === "/dashboard" ||
     pathname.startsWith("/d/") ||
-    pathname.startsWith("/w/") ||
-    pathname === "/onboarding";
+    pathname.startsWith("/w/");
   if (!isAuthenticated && needsAuth) {
     return `/auth/login?next=${encodeURIComponent(pathname)}`;
   }

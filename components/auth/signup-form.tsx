@@ -12,10 +12,10 @@ import { passwordIsStrong } from "@/lib/auth/password-rules";
 const EMAIL_RE = /\S+@\S+\.\S+/;
 
 /**
- * Signup form (spec §2.1). Name rides in options.data.name so the
- * on_auth_user_created trigger fills profiles. On success the user has a
- * session immediately (no email verification) and lands on their ?next
- * target or onboarding — a fresh user has no workspace.
+ * Signup form (spec §2.1, revision v2). Name rides in options.data.name so
+ * the on_auth_user_created trigger fills profiles. On success the user has
+ * a session immediately (no email verification) and lands on their ?next
+ * target or /dashboard.
  *
  * @param next Validated ?next value (already passed through safeNextPath).
  */
@@ -47,7 +47,7 @@ export function SignupForm({ next }: { next: string | null }) {
       setError(signupError.message);
       return;
     }
-    router.push(next ?? "/onboarding");
+    router.push(next ?? "/dashboard");
   }
 
   return (
