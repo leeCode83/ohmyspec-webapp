@@ -3,10 +3,11 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 /**
- * Nav — bilah navigasi landing: wordmark OhmySpec + CTA.
+ * Nav — bilah navigasi landing: wordmark OhmySpec + CTA. Saat pengunjung
+ * sudah login, CTA jadi "Buka Dashboard" (spec §1).
  * Gaya: garis tipis kertas gambar, satu tombol hard-hat.
  */
-export function Nav() {
+export function Nav({ authenticated = false }: { authenticated?: boolean }) {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-sm">
       <nav className="wrap flex h-16 items-center justify-between">
@@ -33,7 +34,9 @@ export function Nav() {
             asChild
             className="h-11 bg-[var(--hard-hat)] px-5 text-[var(--graphite)] hover:bg-[var(--hard-hat)]/85"
           >
-            <Link href="/auth/signup">Start a project</Link>
+            <Link href={authenticated ? "/dashboard" : "/auth/signup"}>
+              {authenticated ? "Buka Dashboard" : "Start a project"}
+            </Link>
           </Button>
         </div>
       </nav>

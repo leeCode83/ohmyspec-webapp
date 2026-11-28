@@ -7,13 +7,18 @@ import { CtaSection } from "@/components/landing/cta-section";
 import { Footer } from "@/components/landing/footer";
 
 /**
- * Marketing landing at "/" for anonymous visitors (hybrid / decision).
- * Markup moved verbatim from the former app/page.tsx.
+ * Marketing landing at "/" for everyone (spec §1). Markup moved verbatim
+ * from the former app/page.tsx; the authenticated flag only changes the
+ * nav CTA.
  */
-export default function LandingView() {
+export default function LandingView({
+  authenticated = false,
+}: {
+  authenticated?: boolean;
+}) {
   return (
     <>
-      <Nav />
+      <Nav authenticated={authenticated} />
       <main>
         <Hero />
         <ToolSection />

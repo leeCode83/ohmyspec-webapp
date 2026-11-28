@@ -1,17 +1,13 @@
-import { redirect } from "next/navigation";
-import { DashboardView } from "@/components/dashboard/dashboard-view";
 import LandingView from "@/components/landing/landing-view";
-import { AppHeader } from "@/components/app/app-header";
 import { createClient } from "@/lib/supabase/server";
-import { getMyWorkspaces } from "@/lib/workspaces/queries";
 
-export const instant = false; // blocking route: "/" checks auth cookies per request
+export const instant = false; // blocking route: "/" reads auth cookies per request
 
 /**
- * Hybrid "/" (user decision): anonymous visitors get the marketing landing;
- * authenticated users get the dashboard (spec §2.6) — or a bounce to
- * onboarding when they have no workspace. Landing markup lives in
- * components/landing/landing-view.tsx, unchanged.
+ * Pure marketing landing for everyone (spec §1): anonymous and
+ * authenticated visitors both get the landing; only the nav CTA changes
+ * ("Buka Dashboard") when a session exists. The dashboard lives at
+ * /dashboard under app/(app).
  */
 export default async function RootPage() {
   const supabase = await createClient();
@@ -19,22 +15,5 @@ export default async function RootPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    return <LandingView />;
-  }
-
-  const workspaces = await getMyWorkspaces();
-  if (workspaces.length === 0) {
-    redirect("/onboarding");
-  }
-
-  return (
-    <>
-      <AppHeader />
-      <main className="mx-auto max-w-5xl p-6">
-        <h1 className="mb-6 font-heading text-2xl font-bold">Your workspaces</h1>
-        <DashboardView workspaces={workspaces} />
-      </main>
-    </>
-  );
+  return <LandingView authenticated={user !== null} />;
 }
