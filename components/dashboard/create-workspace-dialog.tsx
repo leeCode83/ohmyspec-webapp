@@ -17,11 +17,12 @@ import { createBrowserClient } from "@/lib/supabase/browser";
 import { shouldShowTechnicalDetails, toUserMessage } from "@/lib/auth/errors";
 
 /**
- * "Create workspace" entry point on the dashboard (spec §2.6): button →
- * dialog with a name input → create_workspace RPC → the new card appears
- * via router.refresh().
+ * "Create workspace" entry point (spec §2.6): button → dialog with a name
+ * input → create_workspace RPC → the new card appears via router.refresh().
+ * `trigger` optionally swaps the default button so the sidebar can render
+ * a compact variant (spec §2).
  */
-export function CreateWorkspaceDialog() {
+export function CreateWorkspaceDialog({ trigger }: { trigger?: React.ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -49,7 +50,7 @@ export function CreateWorkspaceDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>Create workspace</Button>
+        {trigger ?? <Button>Create workspace</Button>}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
