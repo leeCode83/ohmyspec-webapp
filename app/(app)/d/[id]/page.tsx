@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TYPE_LABELS } from "@/components/documents/document-card";
+import { TYPE_ICONS, TYPE_LABELS } from "@/components/documents/document-card";
 import { DocumentActions } from "@/components/documents/document-actions";
 import { Badge } from "@/components/ui/badge";
 import { getDocument } from "@/lib/documents/queries";
@@ -23,6 +23,7 @@ export default async function DocumentPage({
   if (!doc) {
     notFound();
   }
+  const TypeIcon = TYPE_ICONS[doc.type];
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-6">
@@ -35,6 +36,12 @@ export default async function DocumentPage({
         </p>
         <h1 className="font-heading text-2xl font-bold">{doc.title}</h1>
         <div className="flex items-center gap-3 text-muted-foreground">
+          <span
+            aria-hidden
+            className="flex h-8 w-8 items-center justify-center rounded-[var(--radius)] bg-secondary text-secondary-foreground"
+          >
+            <TypeIcon className="h-4 w-4" />
+          </span>
           <Badge variant="secondary" className="type-label">
             {TYPE_LABELS[doc.type]}
           </Badge>

@@ -1,5 +1,15 @@
 export { cn } from "cn";
 
+/** Long Indonesian date for the dashboard greeting ("Rabu, 28 November 2026"). */
+export function formatDateLong(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
 /** Relative time for cards (minutes/hours/days via Intl); past 30 days a short date. */
 export function formatRelativeTime(iso: string): string {
   const date = new Date(iso);

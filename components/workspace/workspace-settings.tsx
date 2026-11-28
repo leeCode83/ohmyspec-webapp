@@ -97,7 +97,7 @@ export function DeleteWorkspaceZone({ workspaceId }: { workspaceId: string }) {
             setError(rpcError);
             return rpcError.message;
           }
-          router.push("/");
+          router.push("/dashboard");
           return null;
         }}
       />

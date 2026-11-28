@@ -13,8 +13,8 @@ const EMAIL_RE = /\S+@\S+\.\S+/;
 /**
  * Login form (spec §2.2). Invalid credentials surface the Supabase Auth
  * built-in message inline. On success the user lands on their ?next target
- * or "/dashboard" (spec §1), which gates itself to onboarding when they
- * have no workspace.
+ * or "/dashboard" (spec §1), which greets workspace-less users with the
+ * first-workspace modal (revision v2 §8).
  *
  * @param next Raw ?next value; validated here via the shared helper.
  */

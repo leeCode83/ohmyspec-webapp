@@ -45,6 +45,7 @@ export function CreateDocumentDialog({
   workspaceId,
   workspaces,
   variant = "outline",
+  trigger,
 }: {
   /** Locks the workspace; the picker is not rendered at all. */
   workspaceId?: string;
@@ -52,6 +53,8 @@ export function CreateDocumentDialog({
   workspaces?: Array<{ id: string; name: string }>;
   /** Trigger recipe: primary = landing hard-hat, outline = Button outline. */
   variant?: "primary" | "outline";
+  /** Swaps the default trigger button (e.g. the empty-state CTA). */
+  trigger?: React.ReactNode;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -86,12 +89,14 @@ export function CreateDocumentDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
-          variant={variant === "primary" ? "default" : "outline"}
-          className={variant === "primary" ? primaryTriggerClassName : undefined}
-        >
-          Dokumen baru
-        </Button>
+        {trigger ?? (
+          <Button
+            variant={variant === "primary" ? "default" : "outline"}
+            className={variant === "primary" ? primaryTriggerClassName : undefined}
+          >
+            Dokumen baru
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
