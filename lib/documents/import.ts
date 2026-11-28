@@ -43,6 +43,22 @@ export interface ImportDocumentInput {
 }
 
 /**
+ * Prefill the dialog title from the raw file name (import spec decision #4 —
+ * title prefilled from the filename, editable): strip the extension (the part
+ * before the LAST "."), trim, and cap at 60 characters. A name whose only dot
+ * is leading (".gitignore") has no usable base, so the full trimmed name
+ * falls through and the title is never empty.
+ * @param name The raw file name from the File object.
+ * @returns The editable title prefill; never empty for a non-blank name.
+ */
+export function titleFromFileName(name: string): string {
+  const trimmed = name.trim();
+  const dot = trimmed.lastIndexOf(".");
+  const base = (dot > 0 ? trimmed.slice(0, dot) : trimmed).trim();
+  return base.slice(0, 60);
+}
+
+/**
  * The client-side title guard shares its copy with the
  * documents_imported_content_cap CHECK mapping (same pattern as
  * titleGuardMessage): obvious overflows fail identically without a

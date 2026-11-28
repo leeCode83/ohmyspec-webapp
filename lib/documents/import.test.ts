@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fixtureFile } from "@/lib/test/import-fixtures";
-import { importDocument } from "./import";
+import { importDocument, titleFromFileName } from "./import";
 
 type QueryResult = {
   data: unknown;
@@ -251,5 +251,31 @@ describe("importDocument — compensation", () => {
 
     expect(result.ok).toBe(false);
     expect((result as { message: string }).message).toBe("Something went wrong");
+  });
+});
+
+describe("titleFromFileName", () => {
+  it("strips the extension and trims surrounding whitespace", () => {
+    expect(titleFromFileName("sample.docx")).toBe("sample");
+    expect(titleFromFileName("  spasi.md  ")).toBe("spasi");
+  });
+
+  it("keeps interior dots in the base name", () => {
+    expect(titleFromFileName("Semua Spesifikasi v2 (final).docx")).toBe(
+      "Semua Spesifikasi v2 (final)",
+    );
+  });
+
+  it("passes a name without an extension through, trimmed", () => {
+    expect(titleFromFileName("README")).toBe("README");
+  });
+
+  it("falls back to the full name when the only dot is leading", () => {
+    expect(titleFromFileName(".gitignore")).toBe(".gitignore");
+    expect(titleFromFileName(".hidden.md")).toBe(".hidden");
+  });
+
+  it("caps the result at 60 characters", () => {
+    expect(titleFromFileName(`${"a".repeat(70)}.md`)).toBe("a".repeat(60));
   });
 });
