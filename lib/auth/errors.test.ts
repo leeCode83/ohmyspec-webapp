@@ -47,6 +47,19 @@ describe("toUserMessage", () => {
     ).toBe("Document title must be 1-60 characters");
   });
 
+  it("maps the imported content cap CHECK violation by constraint name", () => {
+    // Document import spec (2026-11-28): imported extractions cap at
+    // 4 MB of markdown; like the other document guards, the friendly
+    // message keys on the constraint name inside the raw message.
+    expect(
+      toUserMessage({
+        code: "23514",
+        message:
+          'new row for relation "documents" violates check constraint "documents_imported_content_cap"',
+      }),
+    ).toBe("Imported document text is too large (max 4 MB)");
+  });
+
   it("hides unmappable CHECK violations behind the generic message", () => {
     // Document CRUD spec (2026-11-21) §7 row 2: other constraint
     // violations are dev bugs — generic message, technical details shown.
