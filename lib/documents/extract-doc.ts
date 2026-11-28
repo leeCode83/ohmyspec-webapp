@@ -1,7 +1,17 @@
 import mammoth from "mammoth";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import TurndownService from "turndown";
 import { gfm } from "turndown-plugin-gfm";
+
+// The browser build requires an explicit worker URL (Node/vitest falls back
+// to its in-process worker and must stay untouched). The `new URL(dep, import.meta.url)`
+// form is how bundlers emit the worker file as a static asset.
+if (typeof window !== "undefined" && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+    "pdfjs-dist/legacy/build/pdf.worker.min.mjs",
+    import.meta.url,
+  ).toString();
+}
 
 /**
  * Convert .docx bytes to markdown: mammoth HTML → turndown+gfm; images
@@ -11,10 +21,12 @@ import { gfm } from "turndown-plugin-gfm";
  */
 export async function extractDocx(bytes: Uint8Array): Promise<string> {
   const { value: html } = await mammoth.convertToHtml({
-    // Mammoth's Node build reads the zip from the `buffer` key (the
-    // `arrayBuffer` key is browser-build-only) and types it as a Node
-    // Buffer. Buffer.from copies the bytes, so the caller's array is
-    // never shared or mutated.
+    // The runtime determines which key mammoth reads: the Node build reads
+    // `buffer`, the browser build (browser-field remap) reads `arrayBuffer`
+    // and ignores everything else. Send both so the seam works in vitest
+    // and in the import dialog. bytes.slice() copies, so the caller's
+    // array is never shared or mutated.
+    arrayBuffer: bytes.slice().buffer,
     buffer: Buffer.from(bytes),
   });
 
@@ -51,7 +63,7 @@ export async function extractDocx(bytes: Uint8Array): Promise<string> {
  * @returns Markdown document.
  */
 export async function extractPdf(bytes: Uint8Array): Promise<string> {
-  const pdf = await getDocument({ data: bytes }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
   const pages: string[] = [];
 
   for (let i = 1; i <= pdf.numPages; i++) {
