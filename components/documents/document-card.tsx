@@ -63,9 +63,7 @@ export function DocumentCard({
               {TYPE_LABELS[document.type]}
             </Badge>
           </div>
-          <CardTitle className="leading-snug group-hover:underline">
-            {document.title}
-          </CardTitle>
+          <CardTitle className="leading-snug">{document.title}</CardTitle>
         </CardHeader>
         <CardContent className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
           {showWorkspace && <span className="truncate">{document.workspaceName}</span>}

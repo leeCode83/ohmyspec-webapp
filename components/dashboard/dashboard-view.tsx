@@ -44,9 +44,7 @@ export function DashboardView({
                       {workspace.role === "owner" ? "Pemilik" : "Anggota"}
                     </Badge>
                   </div>
-                  <CardTitle className="leading-snug group-hover:underline">
-                    {workspace.name}
-                  </CardTitle>
+                  <CardTitle className="leading-snug">{workspace.name}</CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
                   {count === 0 ? "Belum ada dokumen" : `${count} dokumen`}
