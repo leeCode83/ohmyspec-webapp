@@ -1,0 +1,60 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 7 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 599 >>
+stream
+1 0 0 rg
+100 480 200 120 re f
+0 0 1 rg
+340 480 180 180 re f
+1 0.7 0 rg
+100 300 420 80 re f
+0 0 0 rg
+BT /F1 28 Tf 72 720 Td (Colorful PDF Test) Tj ET
+BT /F1 13 Tf 72 690 Td (Halaman satu: kotak merah, biru, dan oranye dirender canvas oleh PDF.js.) Tj ET
+BT /F1 13 Tf 72 670 Td (Semua bentuk dan warna di halaman ini berasal dari berkas asli, bukan hasil ekstraksi.) Tj ET
+BT /F1 13 Tf 72 240 Td (Teks ini harus selectable lewat text layer react-pdf agar bisa dicari dan disalin.) Tj ET
+BT /F1 13 Tf 72 220 Td (Layout dua dimensi seperti ini tidak pernah bisa ditampilkan oleh preview markdown.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 7 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 400 >>
+stream
+0 0.55 0.25 rg
+72 380 468 220 re f
+0 0 0 rg
+BT /F1 20 Tf 72 700 Td (Halaman dua) Tj ET
+BT /F1 13 Tf 72 670 Td (Banner hijau di bawah teks ini membuktikan layout asli tetap utuh.) Tj ET
+BT /F1 13 Tf 72 650 Td (Dua halaman dirender berurutan dalam scroll berkelanjutan tanpa tombol pager.) Tj ET
+BT /F1 13 Tf 72 630 Td (Ukuran halaman mengikuti container dengan batas atas sembilan ratus piksel.) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000247 00000 n 
+0000000897 00000 n 
+0000001023 00000 n 
+0000001474 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+1544
+%%EOF
