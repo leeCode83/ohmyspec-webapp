@@ -21,12 +21,15 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
 /**
  * Document options must be a stable reference (react-pdf README: object
  * props are compared by identity and a fresh object per render reloads the
- * document), hence module scope instead of inside the component.
+ * document), hence module scope instead of inside the component. The asset
+ * dirs are copied into public/pdfjs/ (from node_modules/pdfjs-dist) because
+ * Turbopack cannot resolve directory specifiers through new URL() — plain
+ * absolute paths are the bundler-proof form.
  */
 const docOptions = {
-  cMapUrl: new URL("pdfjs-dist/cmaps/", import.meta.url).toString(),
-  standardFontDataUrl: new URL("pdfjs-dist/standard_fonts/", import.meta.url).toString(),
-  wasmUrl: new URL("pdfjs-dist/wasm/", import.meta.url).toString(),
+  cMapUrl: "/pdfjs/cmaps/",
+  standardFontDataUrl: "/pdfjs/standard_fonts/",
+  wasmUrl: "/pdfjs/wasm/",
 };
 
 /** Page width cap so wide containers never stretch pages absurdly. */
