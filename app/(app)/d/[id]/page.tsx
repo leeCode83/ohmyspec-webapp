@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { TYPE_ICONS, TYPE_LABELS } from "@/components/documents/document-card";
 import { DocumentActions } from "@/components/documents/document-actions";
 import { MarkdownPreview } from "@/components/documents/markdown-preview";
+import { OriginalFilePreview } from "@/components/documents/original-file-preview";
 import { Badge } from "@/components/ui/badge";
 import { originalFileName } from "@/lib/documents/download";
 import { getDocument } from "@/lib/documents/queries";
@@ -59,7 +60,11 @@ export default async function DocumentPage({
         </div>
       </header>
       <DocumentActions id={doc.id} title={doc.title} storagePath={doc.storagePath} />
-      {doc.contentMd ? (
+      {/* Imported PDF/DOCX render the untouched original (white-paper look);
+          everything else renders the extracted markdown. */}
+      {doc.source === "imported" && doc.storagePath && (doc.fileType === "pdf" || doc.fileType === "docx") ? (
+        <OriginalFilePreview storagePath={doc.storagePath} fileType={doc.fileType} />
+      ) : doc.contentMd ? (
         <MarkdownPreview content={doc.contentMd} />
       ) : (
         <p className="text-sm text-muted-foreground">
