@@ -52,7 +52,7 @@ export function DocxOriginalPreview({ bytes }: { bytes: Uint8Array }) {
   }, [bytes]);
 
   return (
-    <div className="mx-auto overflow-x-auto rounded-[var(--radius)] bg-white shadow-sm">
+    <div className="mx-auto overflow-x-auto rounded-[var(--radius)] bg-white shadow-sm [&_.docx-wrapper]:bg-white">
       {error ? (
         <p role="alert" className="text-sm text-red-600">
           Dokumen Word tidak dapat ditampilkan. Gunakan tombol Unduh.
