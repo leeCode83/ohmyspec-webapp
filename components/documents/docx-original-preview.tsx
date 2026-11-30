@@ -36,7 +36,13 @@ export function DocxOriginalPreview({ bytes }: { bytes: Uint8Array }) {
           breakPages: true,
           useBase64URL: true,
         });
-        if (!cancelled) setLoading(false);
+        if (cancelled) return;
+        // docx-preview paints its wrapper gray (viewer chrome); the locked
+        // ruling is white paper, and inline is the only override it cannot
+        // out-cascade (its injected stylesheet loads after Tailwind's).
+        const sheet = container.querySelector<HTMLElement>(".docx-wrapper");
+        sheet?.style.setProperty("background", "#fff");
+        setLoading(false);
       } catch {
         if (cancelled) return;
         container.innerHTML = "";
@@ -52,7 +58,7 @@ export function DocxOriginalPreview({ bytes }: { bytes: Uint8Array }) {
   }, [bytes]);
 
   return (
-    <div className="mx-auto overflow-x-auto rounded-[var(--radius)] bg-white shadow-sm [&_.docx-wrapper]:bg-white">
+    <div className="mx-auto overflow-x-auto rounded-[var(--radius)] bg-white shadow-sm">
       {error ? (
         <p role="alert" className="text-sm text-red-600">
           Dokumen Word tidak dapat ditampilkan. Gunakan tombol Unduh.
