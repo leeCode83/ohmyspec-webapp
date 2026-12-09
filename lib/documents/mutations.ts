@@ -17,7 +17,7 @@ export type DocumentMutationResult =
  * CHECK mapping: the message is derived through toUserMessage from the same
  * constraint, so obvious mistakes fail identically without a round-trip.
  */
-function titleGuardMessage(): string {
+export function titleGuardMessage(): string {
   return toUserMessage({
     code: "23514",
     message:
@@ -26,7 +26,7 @@ function titleGuardMessage(): string {
 }
 
 /** Mirrors the documents_title_valid CHECK: 1-60 characters after trim. */
-function invalidTitle(title: string): boolean {
+export function invalidTitle(title: string): boolean {
   const trimmed = title.trim();
   return trimmed.length === 0 || trimmed.length > 60;
 }

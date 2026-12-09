@@ -28,6 +28,7 @@ const KNOWN_DB_MESSAGES = [
 const CONSTRAINT_MESSAGES: Record<string, string> = {
   workspace_name_valid: "Workspace name must be 1-60 characters",
   documents_title_valid: "Document title must be 1-60 characters",
+  documents_imported_content_cap: "Imported document text is too large (max 4 MB)",
 };
 
 export const GENERIC_ERROR_MESSAGE = "Something went wrong";

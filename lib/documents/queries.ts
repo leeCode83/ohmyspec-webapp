@@ -16,6 +16,12 @@ export interface DocumentSummary {
 /** A single document as shown on /d/[id]: the summary plus its markdown body. */
 export interface DocumentDetail extends DocumentSummary {
   contentMd: string;
+  /** Row provenance: "native" for editor-created rows, "imported" for uploaded files. */
+  source: "native" | "imported";
+  /** Original file extension for imported rows; null for native ones. */
+  fileType: "md" | "docx" | "pdf" | "xlsx" | "csv" | null;
+  /** Storage path of the untouched original for imported rows; null for native ones. */
+  storagePath: string | null;
 }
 
 const DOCUMENT_COLUMNS =
@@ -109,9 +115,11 @@ export async function getWorkspaceDocuments(
 }
 
 /**
- * Fetches one live document with its workspace name and markdown body
- * (spec §3). Absent or soft-deleted rows (RLS hides those) yield null —
- * callers notFound().
+ * Fetches one live document with its workspace name, markdown body, and
+ * import provenance (source/file type/original storage path) (spec §3).
+ * Absent or soft-deleted rows (RLS hides those) yield null — callers
+ * notFound(). Unlike the list queries, the select appends the import
+ * columns so the detail page can offer the original-file download.
  *
  * @param id The document id.
  * @returns The document detail, or null when it does not exist for the caller.
@@ -121,7 +129,7 @@ export async function getDocument(id: string): Promise<DocumentDetail | null> {
 
   const { data, error } = await supabase
     .from("documents")
-    .select(`${DOCUMENT_COLUMNS}, content_md`)
+    .select(`${DOCUMENT_COLUMNS}, content_md, source, file_type, storage_path`)
     .is("deleted_at", null)
     .eq("id", id)
     .limit(1)
@@ -130,6 +138,18 @@ export async function getDocument(id: string): Promise<DocumentDetail | null> {
   if (error) throw error;
 
   return data
-    ? { ...toSummary(data), contentMd: data.content_md ?? "" }
+    ? {
+        ...toSummary(data),
+        contentMd: data.content_md ?? "",
+        source: data.source as "native" | "imported",
+        fileType: (data.file_type ?? null) as
+          | "md"
+          | "docx"
+          | "pdf"
+          | "xlsx"
+          | "csv"
+          | null,
+        storagePath: data.storage_path ?? null,
+      }
     : null;
 }

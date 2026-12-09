@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Settings } from "lucide-react";
 import { CreateDocumentDialog } from "@/components/documents/create-document-dialog";
 import { DocumentCard } from "@/components/documents/document-card";
+import { ImportDocumentDialog } from "@/components/documents/import-document-dialog";
 import { Button } from "@/components/ui/button";
 import { getWorkspaceDocuments } from "@/lib/documents/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -48,6 +49,7 @@ export default async function WorkspacePage({
               Pengaturan
             </Link>
           </Button>
+          <ImportDocumentDialog workspaceId={id} />
           {/* The page's single hard-hat (yellow) accent. */}
           <CreateDocumentDialog workspaceId={id} variant="primary" />
         </div>
