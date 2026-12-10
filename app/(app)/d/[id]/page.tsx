@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TYPE_ICONS, TYPE_LABELS } from "@/components/documents/document-card";
 import { DocumentActions } from "@/components/documents/document-actions";
+import { DocumentEditor } from "@/components/documents/editor/document-editor";
 import { MarkdownPreview } from "@/components/documents/markdown-preview";
 import { OriginalFilePreview } from "@/components/documents/original-file-preview";
 import { Badge } from "@/components/ui/badge";
@@ -12,9 +13,11 @@ import { formatRelativeTime } from "@/lib/utils";
 export const instant = false; // blocking route: RLS-scoped reads need the request's session cookies
 
 /**
- * Minimal document page (dashboard shell spec §4 row /d/[id]): workspace
- * kicker, title, type chip + relative time, rename/delete actions, and a
- * read-only content preview. Real editor is a later task.
+ * Document page (dashboard shell spec §4 row /d/[id] + editor M2 spec):
+ * workspace kicker, title, type chip + relative time, actions, then the
+ * body per provenance — imported PDF/DOCX render the untouched original,
+ * imported XLSX/CSV keep the read-only extraction preview, and everything
+ * editable (native + imported .md) opens the TipTap editor island.
  */
 export default async function DocumentPage({
   params,
@@ -60,16 +63,21 @@ export default async function DocumentPage({
         </div>
       </header>
       <DocumentActions id={doc.id} title={doc.title} storagePath={doc.storagePath} />
-      {/* Imported PDF/DOCX render the untouched original (white-paper look);
-          everything else renders the extracted markdown. */}
+      {/* Imported PDF/DOCX render the untouched original (white-paper look)
+          and imported XLSX/CSV keep the read-only extraction preview;
+          everything editable (native + imported .md) opens the editor. */}
       {doc.source === "imported" && doc.storagePath && (doc.fileType === "pdf" || doc.fileType === "docx") ? (
         <OriginalFilePreview storagePath={doc.storagePath} fileType={doc.fileType} />
-      ) : doc.contentMd ? (
+      ) : doc.source === "imported" && (doc.fileType === "xlsx" || doc.fileType === "csv") ? (
         <MarkdownPreview content={doc.contentMd} />
       ) : (
-        <p className="text-sm text-muted-foreground">
-          Dokumen masih kosong. Editor sedang dikembangkan.
-        </p>
+        <DocumentEditor
+          documentId={doc.id}
+          workspaceId={doc.workspaceId}
+          initialContentMd={doc.contentMd}
+          initialVersion={doc.version}
+          initialLockedBy={doc.lockedBy}
+        />
       )}
     </div>
   );

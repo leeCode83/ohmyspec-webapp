@@ -22,6 +22,12 @@ export interface DocumentDetail extends DocumentSummary {
   fileType: "md" | "docx" | "pdf" | "xlsx" | "csv" | null;
   /** Storage path of the untouched original for imported rows; null for native ones. */
   storagePath: string | null;
+  /** Conflict-guard base for autosave (bumped by the content trigger). */
+  version: number;
+  /** Current soft-lock holder (spec editor M2 decision 6); null when free. */
+  lockedBy: string | null;
+  /** When the lock was (re)acquired; the 2-minute expiry measures from this. */
+  lockedAt: string | null;
 }
 
 const DOCUMENT_COLUMNS =
@@ -129,7 +135,9 @@ export async function getDocument(id: string): Promise<DocumentDetail | null> {
 
   const { data, error } = await supabase
     .from("documents")
-    .select(`${DOCUMENT_COLUMNS}, content_md, source, file_type, storage_path`)
+    .select(
+      `${DOCUMENT_COLUMNS}, content_md, source, file_type, storage_path, version, locked_by, locked_at`,
+    )
     .is("deleted_at", null)
     .eq("id", id)
     .limit(1)
@@ -150,6 +158,9 @@ export async function getDocument(id: string): Promise<DocumentDetail | null> {
           | "csv"
           | null,
         storagePath: data.storage_path ?? null,
+        version: data.version,
+        lockedBy: data.locked_by ?? null,
+        lockedAt: data.locked_at ?? null,
       }
     : null;
 }
