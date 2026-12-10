@@ -1,19 +1,11 @@
 "use client";
 
-import { Markdown } from "@tiptap/markdown";
-import { TaskItem } from "@tiptap/extension-task-item";
-import { TaskList } from "@tiptap/extension-task-list";
-import { Table } from "@tiptap/extension-table";
-import { TableCell } from "@tiptap/extension-table";
-import { TableHeader } from "@tiptap/extension-table";
-import { TableRow } from "@tiptap/extension-table";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { StarterKit } from "@tiptap/starter-kit";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { createBrowserClient } from "@/lib/supabase/browser";
 import { Banner } from "./banner";
-import { MermaidBlock } from "./mermaid-node";
+import { documentExtensions } from "./extensions";
 import { useAutosave } from "./use-autosave";
 import { useDocumentLock } from "./use-document-lock";
 
@@ -43,17 +35,7 @@ export function DocumentEditor({
   const knownVersionRef = useRef(initialVersion);
 
   const editor = useEditor({
-    extensions: [
-      StarterKit.configure({ codeBlock: false }),
-      Markdown,
-      MermaidBlock,
-      TaskList,
-      TaskItem.configure({ nested: true }),
-      Table,
-      TableRow,
-      TableCell,
-      TableHeader,
-    ],
+    extensions: documentExtensions(),
     content: initialContentMd,
     contentType: "markdown",
     editable: false,
