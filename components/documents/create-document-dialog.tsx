@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createDocument } from "@/lib/documents/mutations";
 import type { DocumentType } from "@/lib/documents/queries";
+import { TEMPLATE_MARKDOWN } from "@/lib/documents/templates";
 import { createBrowserClient } from "@/lib/supabase/browser";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,10 +37,12 @@ const primaryTriggerClassName =
   "bg-[var(--hard-hat)] text-[var(--graphite)] shadow-[3px_3px_0_var(--graphite)] hover:bg-[var(--hard-hat)]/90 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none";
 
 /**
- * "Create document" dialog (dashboard shell spec §4): optional workspace
- * picker (hidden entirely when `workspaceId` locks it, e.g. on /w/[id]),
- * title and type selects → createDocument → push the new /d/[id]. Trigger
- * is variant-configurable: primary (hard-hat) or outline.
+ * "Create document" dialog (dashboard shell spec §4 + editor M2 decisions
+ * 12/13): optional workspace picker (hidden entirely when `workspaceId`
+ * locks it, e.g. on /w/[id]), a grid of the six template types above the
+ * title field (the picked skeleton seeds content_md), then the title →
+ * createDocument → push the new /d/[id]. Trigger is variant-configurable:
+ * primary (hard-hat) or outline.
  */
 export function CreateDocumentDialog({
   workspaceId,
@@ -75,6 +78,7 @@ export function CreateDocumentDialog({
       workspaceId: workspaceId ?? selectedWorkspaceId,
       title,
       type,
+      contentMd: TEMPLATE_MARKDOWN[type],
     });
     setPending(false);
     if (!result.ok) {
@@ -122,6 +126,32 @@ export function CreateDocumentDialog({
             </div>
           )}
           <div className="space-y-2">
+            <Label htmlFor="new-document-type">Template</Label>
+            <div
+              id="new-document-type"
+              role="radiogroup"
+              aria-label="Template dokumen"
+              className="grid grid-cols-3 gap-2"
+            >
+              {DOCUMENT_TYPES.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={type === option.value}
+                  onClick={() => setType(option.value)}
+                  className={`rounded-lg border px-2 py-2 text-sm transition-colors ${
+                    type === option.value
+                      ? "border-ring bg-secondary font-medium"
+                      : "border-border hover:bg-muted"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2">
             <Label htmlFor="new-document-title">Judul</Label>
             <Input
               id="new-document-title"
@@ -130,21 +160,6 @@ export function CreateDocumentDialog({
               required
               maxLength={60}
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="new-document-type">Jenis</Label>
-            <select
-              id="new-document-type"
-              className={selectClassName}
-              value={type}
-              onChange={(e) => setType(e.target.value as DocumentType)}
-            >
-              {DOCUMENT_TYPES.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
           </div>
           {error && (
             <div role="alert">
