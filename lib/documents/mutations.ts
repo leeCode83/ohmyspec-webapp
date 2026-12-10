@@ -32,17 +32,23 @@ export function invalidTitle(title: string): boolean {
 }
 
 /**
- * Creates a native document with an empty body (spec §3). The title guard
- * runs first and never touches the DB; the insert then runs under the
- * browser session, so RLS authorizes the workspace membership.
+ * Creates a native document (spec §3). `contentMd` seeds the body from the
+ * template picked in the create dialog (editor M2 decision 12; empty by
+ * default). The title guard runs first and never touches the DB; the insert
+ * then runs under the browser session, so RLS authorizes the membership.
  *
  * @param client The browser-side Supabase client (dependency injection).
- * @param input The workspace, the document title and its type.
+ * @param input The workspace, the document title, its type and initial body.
  * @returns `{ ok: true, id }` with the new document id, or the failure message.
  */
 export async function createDocument(
   client: SupabaseClient,
-  { workspaceId, title, type }: { workspaceId: string; title: string; type: DocumentType },
+  {
+    workspaceId,
+    title,
+    type,
+    contentMd = "",
+  }: { workspaceId: string; title: string; type: DocumentType; contentMd?: string },
 ): Promise<DocumentMutationResult> {
   if (invalidTitle(title)) {
     return { ok: false, message: titleGuardMessage() };
@@ -54,7 +60,7 @@ export async function createDocument(
       title: title.trim(),
       type,
       source: "native",
-      content_md: "",
+      content_md: contentMd,
     })
     .select("id")
     .single();

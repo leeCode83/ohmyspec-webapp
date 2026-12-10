@@ -126,6 +126,25 @@ describe("createDocument", () => {
     expect(callFor(builder, "select").args).toEqual(["id"]);
   });
 
+  it("seeds content_md from the picked template", async () => {
+    const { builder, client } = createMockClient({
+      result: { data: null, error: null },
+      singleResult: { data: { id: "doc-tpl" }, error: null },
+    });
+
+    const result = await createDocument(client as unknown as SupabaseClient, {
+      workspaceId: "ws-1",
+      title: "Dari Template",
+      type: "diagram",
+      contentMd: "# Diagrams\n```mermaid\nflowchart LR\n  A --> B\n```",
+    });
+
+    expect(result).toEqual({ ok: true, id: "doc-tpl" });
+    expect(callFor(builder, "insert").args).toEqual([
+      expect.objectContaining({ content_md: expect.stringContaining("mermaid") }),
+    ]);
+  });
+
   it.each(["", "   "])("rejects the title %r without touching the DB", async (title) => {
     const { client } = createMockClient({
       result: { data: null, error: null },
