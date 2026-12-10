@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createDocument,
   deleteDocument,
+  PURGE_DENIED_MESSAGE,
+  purgeDocument,
+  PURGE_STORAGE_FAILURE_MESSAGE,
   renameDocument,
+  restoreDocument,
 } from "./mutations";
 
 type QueryResult = {
@@ -294,5 +298,158 @@ describe("deleteDocument", () => {
     );
 
     expect(result).toEqual({ ok: false, message: "Something went wrong" });
+  });
+});
+
+describe("restoreDocument", () => {
+  it("clears deleted_at for the given id and resolves the id", async () => {
+    const { builder, client } = createMockClient({
+      result: { data: [], error: null },
+      singleResult: { data: null, error: null },
+    });
+
+    const result = await restoreDocument(
+      client as unknown as SupabaseClient,
+      "doc-1",
+    );
+
+    expect(result).toEqual({ ok: true, id: "doc-1" });
+    expect(builder.calls.map((c) => c.method)).toEqual(["from", "update", "eq"]);
+    expect(callFor(builder, "update").args).toEqual([{ deleted_at: null }]);
+    expect(callFor(builder, "eq").args).toEqual(["id", "doc-1"]);
+  });
+
+  it("maps unknown errors behind the generic message", async () => {
+    const { client } = createMockClient({
+      result: { data: null, error: { message: 'relation "documents" does not exist' } },
+      singleResult: { data: null, error: null },
+    });
+
+    const result = await restoreDocument(
+      client as unknown as SupabaseClient,
+      "doc-1",
+    );
+
+    expect(result).toEqual({ ok: false, message: "Something went wrong" });
+  });
+});
+
+describe("purgeDocument", () => {
+  /** Delete-capable builder + storage mock, shared shape with the factory above. */
+  function createPurgeClient(config: {
+    deleteResult: QueryResult;
+    storageResult?: { error: { message: string } | null };
+  }) {
+    const calls: RecordedCall[] = [];
+    const remove = vi.fn().mockResolvedValue(config.storageResult ?? { error: null });
+    const storageFrom = vi.fn(() => ({ remove }));
+    const builder = {
+      calls,
+      from: (...args: unknown[]) => {
+        calls.push({ method: "from", args });
+        return builder as never;
+      },
+      delete: (...args: unknown[]) => {
+        calls.push({ method: "delete", args });
+        return builder as never;
+      },
+      eq: (...args: unknown[]) => {
+        calls.push({ method: "eq", args });
+        return builder as never;
+      },
+      select: (...args: unknown[]) => {
+        calls.push({ method: "select", args });
+        return builder as never;
+      },
+      then: <TResult1 = QueryResult, TResult2 = never>(
+        onFulfilled?: ((value: QueryResult) => TResult1 | PromiseLike<TResult1>) | null,
+        onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
+      ) => Promise.resolve(config.deleteResult).then(onFulfilled, onrejected),
+    };
+    const client = {
+      from: vi.fn((...args: unknown[]) => builder.from(...args)),
+      storage: { from: storageFrom },
+    };
+    return { calls, client, remove, storageFrom };
+  }
+
+  it("deletes the row before removing the stored original", async () => {
+    const { calls, client, remove, storageFrom } = createPurgeClient({
+      deleteResult: { data: [{ id: "doc-1" }], error: null },
+    });
+
+    const result = await purgeDocument(client as unknown as SupabaseClient, {
+      id: "doc-1",
+      storagePath: "imports/ws/doc/sample.docx",
+    });
+
+    expect(result).toEqual({ ok: true, id: "doc-1" });
+    expect(calls.map((c) => c.method)).toEqual(["from", "delete", "eq", "select"]);
+    expect(calls[0].args).toEqual(["documents"]);
+    expect(calls[2].args).toEqual(["id", "doc-1"]);
+    expect(storageFrom).toHaveBeenCalledWith("imports");
+    expect(remove).toHaveBeenCalledWith(["imports/ws/doc/sample.docx"]);
+    // Row DELETE is the single gate: it must happen before the Storage step.
+    const deleteIndex = calls.findIndex((c) => c.method === "delete");
+    expect(remove.mock.invocationCallOrder[0]).toBeGreaterThan(
+      calls.slice(0, deleteIndex + 1).length,
+    );
+  });
+
+  it("purges a native document without touching Storage", async () => {
+    const { client, remove } = createPurgeClient({
+      deleteResult: { data: [{ id: "doc-1" }], error: null },
+    });
+
+    const result = await purgeDocument(client as unknown as SupabaseClient, {
+      id: "doc-1",
+      storagePath: null,
+    });
+
+    expect(result).toEqual({ ok: true, id: "doc-1" });
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("reports the owner-only denial without touching Storage on zero rows", async () => {
+    const { client, remove } = createPurgeClient({
+      deleteResult: { data: [], error: null },
+    });
+
+    const result = await purgeDocument(client as unknown as SupabaseClient, {
+      id: "doc-1",
+      storagePath: "imports/ws/doc/sample.docx",
+    });
+
+    expect(result).toEqual({ ok: false, message: PURGE_DENIED_MESSAGE });
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("surfaces a Storage failure after the row is already purged", async () => {
+    const { client, remove } = createPurgeClient({
+      deleteResult: { data: [{ id: "doc-1" }], error: null },
+      storageResult: { error: { message: "bucket unavailable" } },
+    });
+
+    const result = await purgeDocument(client as unknown as SupabaseClient, {
+      id: "doc-1",
+      storagePath: "imports/ws/doc/sample.docx",
+    });
+
+    expect(result).toEqual({ ok: false, message: PURGE_STORAGE_FAILURE_MESSAGE });
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps a delete error behind the generic message", async () => {
+    const { client, remove } = createPurgeClient({
+      deleteResult: { data: null, error: { message: "fetch failed" } },
+    });
+
+    const result = await purgeDocument(client as unknown as SupabaseClient, {
+      id: "doc-1",
+      storagePath: "imports/ws/doc/sample.docx",
+    });
+
+    expect(result).toEqual({ ok: false, message: "Something went wrong" });
+    expect(remove).not.toHaveBeenCalled();
   });
 });

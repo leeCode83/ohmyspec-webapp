@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toUserMessage } from "@/lib/auth/errors";
+import { IMPORTS_BUCKET } from "./download";
 import type { DocumentType } from "./queries";
 
 /**
@@ -112,5 +113,74 @@ export async function deleteDocument(
     .eq("id", id);
 
   if (error) return { ok: false, message: toUserMessage(error) };
+  return { ok: true, id };
+}
+
+/**
+ * Restores a soft-deleted document (trash → live list; editor M2 decision
+ * 9). Any active member may restore; idempotent like deleteDocument.
+ *
+ * @param client The browser-side Supabase client (dependency injection).
+ * @param id The document id to restore.
+ * @returns `{ ok: true, id }`, or the failure message.
+ */
+export async function restoreDocument(
+  client: SupabaseClient,
+  id: string,
+): Promise<DocumentMutationResult> {
+  const { error } = await client
+    .from("documents")
+    .update({ deleted_at: null })
+    .eq("id", id);
+
+  if (error) return { ok: false, message: toUserMessage(error) };
+  return { ok: true, id };
+}
+
+/** Shown when the owner-only purge policy filtered the DELETE out. */
+export const PURGE_DENIED_MESSAGE =
+  "Only the workspace Owner can permanently delete documents.";
+/** Shown when the row was purged but the stored original remove failed. */
+export const PURGE_STORAGE_FAILURE_MESSAGE =
+  "The document was permanently deleted, but its stored original could not be removed.";
+
+/**
+ * Permanently deletes a trashed document (editor M2 decisions 10/11): the
+ * row DELETE runs first — the owner-only RLS policy is the single gate —
+ * and only afterwards is the stored original removed from Storage. A
+ * Storage failure leaves an invisible orphan file (harmless; the row is
+ * already gone) and is surfaced so the Owner knows something went wrong.
+ * A policy-filtered DELETE (non-Owner, or row already gone) matches zero
+ * rows and reports the denial without touching Storage.
+ *
+ * @param client The browser-side Supabase client (dependency injection).
+ * @param input The document id and its stored-original storage path (null
+ *   for native documents).
+ * @returns `{ ok: true, id }` when the row is purged, or the failure message.
+ */
+export async function purgeDocument(
+  client: SupabaseClient,
+  { id, storagePath }: { id: string; storagePath: string | null },
+): Promise<DocumentMutationResult> {
+  const { data, error } = await client
+    .from("documents")
+    .delete()
+    .eq("id", id)
+    .select("id");
+
+  if (error) return { ok: false, message: toUserMessage(error) };
+  if (!data || data.length === 0) {
+    return { ok: false, message: PURGE_DENIED_MESSAGE };
+  }
+
+  if (storagePath) {
+    const { error: storageError } = await client.storage
+      .from(IMPORTS_BUCKET)
+      .remove([storagePath]);
+    if (storageError) {
+      return { ok: false, message: PURGE_STORAGE_FAILURE_MESSAGE };
+    }
+  }
+
   return { ok: true, id };
 }

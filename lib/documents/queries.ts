@@ -13,6 +13,13 @@ export interface DocumentSummary {
   workspaceName: string;
 }
 
+/** A soft-deleted document as listed in the workspace trash segment. */
+export interface DeletedDocumentSummary extends DocumentSummary {
+  deletedAt: string;
+  /** Storage path of the stored original (drives the Owner purge). */
+  storagePath: string | null;
+}
+
 /** A single document as shown on /d/[id]: the summary plus its markdown body. */
 export interface DocumentDetail extends DocumentSummary {
   contentMd: string;
@@ -118,6 +125,41 @@ export async function getWorkspaceDocuments(
   if (error) throw error;
 
   return (data ?? []).map(toSummary);
+}
+
+/**
+ * Lists one workspace's soft-deleted documents (the trash segment, editor
+ * M2 decision 9), most recently deleted first. RLS keeps trash rows
+ * readable for members (no deleted_at filter in the policy); the `.not`
+ * filter here is the client-side segment split, same as the `.is` filter
+ * on the live list.
+ *
+ * @param workspaceId The workspace whose trash to list.
+ * @returns Deleted documents ordered by deleted_at desc; empty when none.
+ */
+export async function getWorkspaceDeletedDocuments(
+  workspaceId: string,
+): Promise<DeletedDocumentSummary[]> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return []; // proxy.ts normally prevents this; defensive
+
+  const { data, error } = await supabase
+    .from("documents")
+    .select(`${DOCUMENT_COLUMNS}, deleted_at, storage_path`)
+    .not("deleted_at", "is", null)
+    .eq("workspace_id", workspaceId)
+    .order("deleted_at", { ascending: false });
+
+  if (error) throw error;
+
+  return (data ?? []).map((row) => ({
+    ...toSummary(row),
+    deletedAt: row.deleted_at as string,
+    storagePath: (row.storage_path as string | null) ?? null,
+  }));
 }
 
 /**

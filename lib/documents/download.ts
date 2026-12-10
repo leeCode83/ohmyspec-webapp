@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { toUserMessage } from "@/lib/auth/errors";
 
 /** The storage bucket holding untouched imported originals (import spec §2). */
-const IMPORTS_BUCKET = "imports";
+export const IMPORTS_BUCKET = "imports";
 
 /**
  * Extracts the file name the user uploaded from its storage path, i.e. the
