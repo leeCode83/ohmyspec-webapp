@@ -6,7 +6,12 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { downloadImportedOriginal, originalFileName } from "@/lib/documents/download";
+import {
+  downloadImportedOriginal,
+  markdownBlob,
+  markdownFileName,
+  originalFileName,
+} from "@/lib/documents/download";
 import { deleteDocument, renameDocument } from "@/lib/documents/mutations";
 import { createBrowserClient } from "@/lib/supabase/browser";
 
@@ -21,11 +26,17 @@ import { createBrowserClient } from "@/lib/supabase/browser";
 export function DocumentActions({
   id,
   title,
+  source,
+  contentMd,
   storagePath,
 }: {
   id: string;
   title: string;
-  /** Storage path of the imported original; when set, a download control is shown. */
+  /** Row provenance (editor M2): native documents get the "Unduh .md" control. */
+  source?: "native" | "imported";
+  /** The document's current markdown body, for the native download. */
+  contentMd?: string;
+  /** Storage path of the imported original; when set, an original download control is shown. */
   storagePath?: string | null;
 }) {
   const router = useRouter();
@@ -78,8 +89,34 @@ export function DocumentActions({
     URL.revokeObjectURL(url);
   }
 
+  /**
+   * Downloads the native document's markdown as a .md file (editor M2
+   * decision 14): same one-shot anchor click as the original download, but
+   * the body is already client-side — no storage round-trip.
+   */
+  function handleDownloadMd() {
+    if (contentMd === undefined) return;
+    setError(null);
+    const url = URL.createObjectURL(markdownBlob(contentMd));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = markdownFileName(title);
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-2">
+      {source === "native" && (
+        <div>
+          <Button type="button" variant="outline" onClick={handleDownloadMd}>
+            <Download aria-hidden />
+            Unduh .md
+          </Button>
+        </div>
+      )}
       {storagePath && (
         <div>
           <Button
@@ -111,7 +148,7 @@ export function DocumentActions({
       <ConfirmDialog
         trigger={<Button variant="destructive">Hapus dokumen</Button>}
         title="Hapus dokumen ini?"
-        description="Dokumen hilang dari semua daftar dan tidak bisa dipulihkan dari aplikasi ini. Tindakan ini tidak dapat dibatalkan."
+        description="Dokumen dipindahkan ke Sampah workspace dan dapat dipulihkan oleh anggota. Penghapusan permanen hanya dapat dilakukan Owner melalui segmen Sampah."
         confirmLabel="Hapus"
         destructive
         onConfirm={async () => {

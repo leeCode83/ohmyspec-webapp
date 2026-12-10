@@ -62,7 +62,13 @@ export default async function DocumentPage({
           <span className="type-label">{formatRelativeTime(doc.updatedAt)}</span>
         </div>
       </header>
-      <DocumentActions id={doc.id} title={doc.title} storagePath={doc.storagePath} />
+      <DocumentActions
+        id={doc.id}
+        title={doc.title}
+        source={doc.source}
+        contentMd={doc.contentMd}
+        storagePath={doc.storagePath}
+      />
       {/* Imported PDF/DOCX render the untouched original (white-paper look)
           and imported XLSX/CSV keep the read-only extraction preview;
           everything editable (native + imported .md) opens the editor. */}

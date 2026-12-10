@@ -1,6 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { downloadImportedOriginal, originalFileName } from "./download";
+import {
+  downloadImportedOriginal,
+  markdownBlob,
+  markdownFileName,
+  originalFileName,
+} from "./download";
 
 type DownloadResult = {
   data: Blob | null;
@@ -68,5 +73,33 @@ describe("downloadImportedOriginal", () => {
     const result = await downloadImportedOriginal(client, PATH);
 
     expect(result).toEqual({ ok: false, message: "Something went wrong" });
+  });
+});
+
+describe("markdownFileName", () => {
+  it("derives a dashed lowercase .md name from the title", () => {
+    expect(markdownFileName("PRD Sistem Absensi")).toBe("prd-sistem-absensi.md");
+  });
+
+  it("collapses runs of separators into one dash and trims the edges", () => {
+    expect(markdownFileName("  Spesifikasi / v2: FINAL!  ")).toBe(
+      "spesifikasi-v2-final.md",
+    );
+  });
+
+  it("keeps letters, numbers, dashes and underscores", () => {
+    expect(markdownFileName("URS_Modul-A2")).toBe("urs_modul-a2.md");
+  });
+
+  it("falls back to dokumen.md for a degenerate title", () => {
+    expect(markdownFileName("///")).toBe("dokumen.md");
+    expect(markdownFileName("")).toBe("dokumen.md");
+  });
+});
+
+describe("markdownBlob", () => {
+  it("wraps markdown content as a text/markdown blob", () => {
+    const blob = markdownBlob("# PRD\nIsi.");
+    expect(blob.type).toBe("text/markdown;charset=utf-8");
   });
 });
