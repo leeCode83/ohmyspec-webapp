@@ -38,6 +38,9 @@ export function DocumentEditor({
     extensions: documentExtensions(),
     content: initialContentMd,
     contentType: "markdown",
+    // The island renders on the server for the initial HTML, so false keeps
+    // the hydration consistent (TipTap's Next.js default — made explicit).
+    immediatelyRender: false,
     editable: false,
     onUpdate: ({ editor }) => {
       if (syncingRef.current || !editor.isEditable) return;
