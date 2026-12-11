@@ -77,7 +77,7 @@ function MermaidNodeView({ node }: NodeViewProps) {
         </div>
       )}
 
-      {isMermaid && mode === "diagram" ? (
+      {isMermaid && mode === "diagram" && (
         <div
           className="mermaid-view flex justify-center overflow-x-auto p-4"
           role="button"
@@ -97,13 +97,17 @@ function MermaidNodeView({ node }: NodeViewProps) {
             <span className="text-xs text-muted-foreground">Mermaid…</span>
           )}
         </div>
-      ) : (
-        <NodeViewContent
-          className="px-3 py-2.5 font-mono text-sm whitespace-pre-wrap"
-        >
-          <code className={node.attrs.language} />
-        </NodeViewContent>
       )}
+      {/* The content DOM must always exist — ProseMirror renders the node's
+          text into the wrapper when no contentDOM is claimed. Hidden while
+          the diagram is shown, visible (editable) in code mode. */}
+      <NodeViewContent
+        className={`px-3 py-2.5 font-mono text-sm whitespace-pre-wrap ${
+          isMermaid && mode === "diagram" ? "hidden" : ""
+        }`}
+      >
+        <code className={node.attrs.language} />
+      </NodeViewContent>
     </NodeViewWrapper>
   );
 }
