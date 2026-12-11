@@ -24,6 +24,11 @@ type DocumentRowPayload = {
 
 const HEARTBEAT_MS = 60_000; // 2x safety margin under the 2-minute expiry
 
+// Channel topics must be unique per mount: StrictMode's double effect would
+// otherwise grab the same already-subscribed channel by topic and `.on()`
+// throws "callbacks added after subscribe()".
+let channelSeq = 0;
+
 export function useDocumentLock({
   client,
   documentId,
@@ -130,7 +135,7 @@ export function useDocumentLock({
       }
 
       channel = client
-        .channel(`document-${documentId}`)
+        .channel(`document-${documentId}:${++channelSeq}`)
         .on(
           "postgres_changes",
           {
