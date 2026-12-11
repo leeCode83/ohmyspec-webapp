@@ -20,6 +20,9 @@ const ROW_OBJECT_EMBED = {
   source: "native",
   file_type: null,
   storage_path: null,
+  version: 3,
+  locked_by: null,
+  locked_at: null,
   workspaces: { name: "Studio Proyek" },
 };
 
@@ -165,6 +168,9 @@ describe("getDocument", () => {
       source: "native",
       fileType: null,
       storagePath: null,
+      version: 3,
+      lockedBy: null,
+      lockedAt: null,
     });
     expect(builder.calls.map((c) => c.method)).toEqual([
       "from",
@@ -175,7 +181,7 @@ describe("getDocument", () => {
       "maybeSingle",
     ]);
     expect(callFor(builder, "select").args).toEqual([
-      "id, title, type, updated_at, workspace_id, workspaces!inner(name), content_md, source, file_type, storage_path",
+      "id, title, type, updated_at, workspace_id, workspaces!inner(name), content_md, source, file_type, storage_path, version, locked_by, locked_at",
     ]);
     expect(callFor(builder, "eq").args).toEqual(["id", "doc-1"]);
     expect(callFor(builder, "limit").args).toEqual([1]);
@@ -206,6 +212,9 @@ describe("getDocument", () => {
       source: "imported",
       fileType: "xlsx",
       storagePath: "imports/ws/doc/sample.xlsx",
+      version: 3,
+      lockedBy: null,
+      lockedAt: null,
     });
   });
 

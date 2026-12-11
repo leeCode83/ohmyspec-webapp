@@ -13,6 +13,13 @@ export interface DocumentSummary {
   workspaceName: string;
 }
 
+/** A soft-deleted document as listed in the workspace trash segment. */
+export interface DeletedDocumentSummary extends DocumentSummary {
+  deletedAt: string;
+  /** Storage path of the stored original (drives the Owner purge). */
+  storagePath: string | null;
+}
+
 /** A single document as shown on /d/[id]: the summary plus its markdown body. */
 export interface DocumentDetail extends DocumentSummary {
   contentMd: string;
@@ -22,6 +29,12 @@ export interface DocumentDetail extends DocumentSummary {
   fileType: "md" | "docx" | "pdf" | "xlsx" | "csv" | null;
   /** Storage path of the untouched original for imported rows; null for native ones. */
   storagePath: string | null;
+  /** Conflict-guard base for autosave (bumped by the content trigger). */
+  version: number;
+  /** Current soft-lock holder (spec editor M2 decision 6); null when free. */
+  lockedBy: string | null;
+  /** When the lock was (re)acquired; the 2-minute expiry measures from this. */
+  lockedAt: string | null;
 }
 
 const DOCUMENT_COLUMNS =
@@ -115,6 +128,41 @@ export async function getWorkspaceDocuments(
 }
 
 /**
+ * Lists one workspace's soft-deleted documents (the trash segment, editor
+ * M2 decision 9), most recently deleted first. RLS keeps trash rows
+ * readable for members (no deleted_at filter in the policy); the `.not`
+ * filter here is the client-side segment split, same as the `.is` filter
+ * on the live list.
+ *
+ * @param workspaceId The workspace whose trash to list.
+ * @returns Deleted documents ordered by deleted_at desc; empty when none.
+ */
+export async function getWorkspaceDeletedDocuments(
+  workspaceId: string,
+): Promise<DeletedDocumentSummary[]> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return []; // proxy.ts normally prevents this; defensive
+
+  const { data, error } = await supabase
+    .from("documents")
+    .select(`${DOCUMENT_COLUMNS}, deleted_at, storage_path`)
+    .not("deleted_at", "is", null)
+    .eq("workspace_id", workspaceId)
+    .order("deleted_at", { ascending: false });
+
+  if (error) throw error;
+
+  return (data ?? []).map((row) => ({
+    ...toSummary(row),
+    deletedAt: row.deleted_at as string,
+    storagePath: (row.storage_path as string | null) ?? null,
+  }));
+}
+
+/**
  * Fetches one live document with its workspace name, markdown body, and
  * import provenance (source/file type/original storage path) (spec §3).
  * Absent or soft-deleted rows (RLS hides those) yield null — callers
@@ -129,7 +177,9 @@ export async function getDocument(id: string): Promise<DocumentDetail | null> {
 
   const { data, error } = await supabase
     .from("documents")
-    .select(`${DOCUMENT_COLUMNS}, content_md, source, file_type, storage_path`)
+    .select(
+      `${DOCUMENT_COLUMNS}, content_md, source, file_type, storage_path, version, locked_by, locked_at`,
+    )
     .is("deleted_at", null)
     .eq("id", id)
     .limit(1)
@@ -150,6 +200,9 @@ export async function getDocument(id: string): Promise<DocumentDetail | null> {
           | "csv"
           | null,
         storagePath: data.storage_path ?? null,
+        version: data.version,
+        lockedBy: data.locked_by ?? null,
+        lockedAt: data.locked_at ?? null,
       }
     : null;
 }

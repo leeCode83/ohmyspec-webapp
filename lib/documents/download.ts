@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { toUserMessage } from "@/lib/auth/errors";
 
 /** The storage bucket holding untouched imported originals (import spec §2). */
-const IMPORTS_BUCKET = "imports";
+export const IMPORTS_BUCKET = "imports";
 
 /**
  * Extracts the file name the user uploaded from its storage path, i.e. the
@@ -42,4 +42,27 @@ export async function downloadImportedOriginal(
     return { ok: false, message: toUserMessage(error) };
   }
   return { ok: true, blob: data };
+}
+
+/**
+ * Derives the `.md` file name for a native document download (editor M2
+ * decision 14): the title, lowercased, with anything outside letters,
+ * numbers, dashes and underscores collapsed to single dashes. Falls back
+ * to "dokumen" so a pathological title still downloads a usable file.
+ *
+ * @param title The document title.
+ * @returns A file name ending in ".md".
+ */
+export function markdownFileName(title: string): string {
+  const base = title
+    .trim()
+    .replace(/[^\p{L}\p{N}_-]+/gu, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase();
+  return `${base || "dokumen"}.md`;
+}
+
+/** Wraps markdown content in a text/markdown Blob for the browser download. */
+export function markdownBlob(contentMd: string): Blob {
+  return new Blob([contentMd], { type: "text/markdown;charset=utf-8" });
 }

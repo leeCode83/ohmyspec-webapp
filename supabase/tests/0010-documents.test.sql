@@ -247,14 +247,15 @@ select is(
   'non-member update silently ignored'
 );
 
--- 25: member delete ok.
+-- 25: member delete silently ignored since editor M2 (2026-12-10): purge
+-- is owner-only, members soft-delete via UPDATE deleted_at instead.
 select tests.authenticate_as('22222222-2222-2222-2222-222222222222');
 delete from public.documents
 where title = 'Renamed by B';
 select is(
   (select count(*) from public.documents where title = 'Renamed by B'),
-  0::bigint,
-  'member delete ok'
+  1::bigint,
+  'member delete silently ignored (purge is owner-only)'
 );
 
 -- 26: non-member delete matches 0 rows — the row survives (state
