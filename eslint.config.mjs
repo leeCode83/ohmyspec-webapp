@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Agent skill kit (third-party, must not be linted or edited):
     ".agents/**",
+    // Vendored local AI model & ONNX Runtime Web WASM assets:
+    "public/models/**",
+    "public/onnxruntime/**",
   ]),
 ]);
 
