@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { LogOut, PanelLeft, Plus, X } from "lucide-react";
+import { LogOut, PanelLeft, Plus, Settings, X } from "lucide-react";
 import { cn } from "cn";
 import { JoinWorkspaceDialog } from "@/components/app/join-workspace-dialog";
 import { CreateWorkspaceDialog } from "@/components/dashboard/create-workspace-dialog";
@@ -277,14 +277,34 @@ export function AppSidebar({
               </div>
             </nav>
 
-            <div className="border-t px-3 py-3">
+            <div className="space-y-1 border-t px-3 py-3">
               {userName && (
                 <p className="truncate px-1 text-sm font-medium">{userName}</p>
               )}
+              <Link
+                href="/settings"
+                aria-current={pathname === "/settings" ? "page" : undefined}
+                onClick={() => setMobileOpen(false)}
+                className={cn(
+                  "relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm hover:bg-muted hover:text-foreground",
+                  pathname === "/settings"
+                    ? "bg-muted font-medium text-foreground"
+                    : "text-muted-foreground",
+                )}
+              >
+                {pathname === "/settings" && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-[var(--cobalt)]"
+                  />
+                )}
+                <Settings className="h-4 w-4" />
+                Pengaturan Akun
+              </Link>
               <Button
                 variant="ghost"
                 size="sm"
-                className="mt-1 w-full justify-start"
+                className="w-full justify-start"
                 onClick={handleSignOut}
               >
                 <LogOut />
