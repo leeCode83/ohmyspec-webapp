@@ -127,9 +127,10 @@ export function useDocumentLock({
       } = await client.auth.getUser();
 
       if (initialLockedBy && user && initialLockedBy === user.id) {
-        // Locked by this account from another session — read-only until
-        // that session expires; an explicit Edit here re-acquires safely.
-        setLock({ holder: "other", name: await fetchLockerName(initialLockedBy) });
+        // Locked by this account (e.g. after a page refresh before the
+        // previous session's cleanup ran, or in another tab): allow the
+        // user to click Edit so `acquire_document_lock` can re-acquire.
+        setLock({ holder: "none" });
       } else if (initialLockedBy) {
         setLock({ holder: "other", name: await fetchLockerName(initialLockedBy) });
       }

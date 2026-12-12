@@ -2,19 +2,22 @@
 
 import { EditorContent, useEditor } from "@tiptap/react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase/browser";
 import { Banner } from "./banner";
 import { documentExtensions } from "./extensions";
+import { RawMarkdownEditor } from "./raw-markdown-editor";
 import { useAutosave } from "./use-autosave";
 import { useDocumentLock } from "./use-document-lock";
 
+type ViewMode = "preview" | "raw";
+
 /**
- * The /d/[id] editor island (spec §Editor core + §Soft lock): TipTap with
- * markdown ⇄ doc serialization, 1 s autosave behind the version guard,
- * Mermaid block views, and the explicit-Edit soft lock with Realtime
- * banners. Extension set per locked decision 15; mermaid fences are stored
- * as raw code via MermaidBlock (which replaces StarterKit's code block).
+ * The /d/[id] editor island (spec §Editor core + §Soft lock):
+ * - Preview mode renders read-only TipTap (preserving Mermaid, tables, task lists).
+ * - Raw mode renders CodeMirror with markdown syntax highlighting.
+ * - Clicking Edit acquires the soft lock and switches to Raw for editing, while
+ *   keeping the Preview toggle available to inspect rendered output before Done.
  */
 export function DocumentEditor({
   documentId,
@@ -31,8 +34,13 @@ export function DocumentEditor({
 }) {
   const client = useMemo(() => createBrowserClient(), []);
   const autosave = useAutosave({ client, documentId, initialVersion });
-  const syncingRef = useRef(false);
+  const [viewMode, setViewMode] = useState<ViewMode>("preview");
+  const [rawContent, setRawContent] = useState(initialContentMd);
+  const renderedContentRef = useRef(initialContentMd);
   const knownVersionRef = useRef(initialVersion);
+  const editableRef = useRef(false);
+  const finishingRef = useRef(false);
+  const [finishing, setFinishing] = useState(false);
 
   const editor = useEditor({
     extensions: documentExtensions(),
@@ -42,19 +50,15 @@ export function DocumentEditor({
     // the hydration consistent (TipTap's Next.js default — made explicit).
     immediatelyRender: false,
     editable: false,
-    onUpdate: ({ editor }) => {
-      if (syncingRef.current || !editor.isEditable) return;
-      autosave.queueSave(editor.getMarkdown());
-    },
   });
 
   const applyRemote = useCallback(
     (contentMd: string, version: number) => {
-      if (!editor || editor.isEditable) return;
+      if (editableRef.current) return;
       knownVersionRef.current = version;
-      syncingRef.current = true;
-      editor.commands.setContent(contentMd, { contentType: "markdown" });
-      syncingRef.current = false;
+      setRawContent(contentMd);
+      renderedContentRef.current = contentMd;
+      editor?.commands.setContent(contentMd, { contentType: "markdown" });
       autosave.reset(version);
     },
     [editor, autosave],
@@ -68,66 +72,170 @@ export function DocumentEditor({
   });
 
   const editable = lock.holder === "me" && !trashed;
+  const prevEditableRef = useRef(editable);
 
   useEffect(() => {
-    editor?.setEditable(editable);
-  }, [editor, editable]);
+    editableRef.current = editable;
+    if (!prevEditableRef.current && editable) {
+      setViewMode("raw");
+    } else if (prevEditableRef.current && !editable) {
+      setViewMode("preview");
+    }
+    prevEditableRef.current = editable;
+  }, [editable]);
+
+  // Keep the read-only TipTap preview synced with the latest raw markdown
+  // whenever Preview mode is active.
+  useEffect(() => {
+    if (!editor || viewMode !== "preview") return;
+    if (renderedContentRef.current === rawContent) return;
+    renderedContentRef.current = rawContent;
+    editor.commands.setContent(rawContent, { contentType: "markdown" });
+  }, [editor, viewMode, rawContent]);
 
   // Deliberate reload (Muat Ulang) or returning to the page after someone
   // else saved: the server props moved on, so re-hydrate and re-arm the
   // guard base. Local text is dropped — that is the user's explicit choice.
   useEffect(() => {
-    if (!editor || initialVersion === knownVersionRef.current) return;
+    if (initialVersion === knownVersionRef.current) return;
     knownVersionRef.current = initialVersion;
-    syncingRef.current = true;
-    editor.commands.setContent(initialContentMd, { contentType: "markdown" });
-    syncingRef.current = false;
+    setRawContent(initialContentMd);
+    renderedContentRef.current = initialContentMd;
+    editor?.commands.setContent(initialContentMd, { contentType: "markdown" });
     autosave.reset(initialVersion);
   }, [editor, initialContentMd, initialVersion, autosave]);
+
+  const handleRawChange = useCallback(
+    (nextValue: string) => {
+      setRawContent(nextValue);
+      if (editableRef.current) {
+        autosave.queueSave(nextValue);
+      }
+    },
+    [autosave],
+  );
+
+  const handleDone = useCallback(async () => {
+    if (!editableRef.current || finishingRef.current) return;
+    finishingRef.current = true;
+    setFinishing(true);
+    try {
+      const saved = await autosave.flushNow();
+      if (!saved) return;
+      await release();
+      autosave.reload();
+    } finally {
+      finishingRef.current = false;
+      setFinishing(false);
+    }
+  }, [autosave, release]);
+
+  useEffect(() => {
+    if (!editable) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        void handleDone();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, { capture: true });
+    };
+  }, [editable, handleDone]);
+
+  const viewToggle = (
+    <div
+      role="group"
+      aria-label="Mode tampilan"
+      className="inline-flex rounded-md border border-border bg-muted p-0.5"
+    >
+      <button
+        type="button"
+        aria-pressed={viewMode === "preview"}
+        onClick={() => setViewMode("preview")}
+        className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+          viewMode === "preview"
+            ? "bg-background text-foreground shadow-sm"
+            : "text-muted-foreground hover:text-foreground"
+        }`}
+      >
+        Preview
+      </button>
+      <button
+        type="button"
+        aria-pressed={viewMode === "raw"}
+        onClick={() => setViewMode("raw")}
+        className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+          viewMode === "raw"
+            ? "bg-background text-foreground shadow-sm"
+            : "text-muted-foreground hover:text-foreground"
+        }`}
+      >
+        Raw
+      </button>
+    </div>
+  );
 
   return (
     <div className="space-y-3">
       {trashed ? (
-        <Banner tone="info">
-          Dokumen telah dipindahkan ke sampah.{" "}
-          <Link
-            href={`/w/${workspaceId}`}
-            className="font-medium underline underline-offset-2"
-          >
-            Kembali ke workspace
-          </Link>
-        </Banner>
+        <div className="space-y-2">
+          <Banner tone="info">
+            Dokumen telah dipindahkan ke sampah.{" "}
+            <Link
+              href={`/w/${workspaceId}`}
+              className="font-medium underline underline-offset-2"
+            >
+              Kembali ke workspace
+            </Link>
+          </Banner>
+          <div className="flex justify-end">{viewToggle}</div>
+        </div>
       ) : lock.holder === "other" ? (
-        <Banner tone="info">
-          {lock.name ? `${lock.name} sedang mengedit dokumen ini.` : "Anggota lain sedang mengedit dokumen ini."}
-        </Banner>
+        <div className="space-y-2">
+          <Banner tone="info">
+            {lock.name
+              ? `${lock.name} sedang mengedit dokumen ini.`
+              : "Anggota lain sedang mengedit dokumen ini."}
+          </Banner>
+          <div className="flex justify-end">{viewToggle}</div>
+        </div>
       ) : lock.holder === "none" ? (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
             Baca saja — klik Edit untuk mengubah dokumen.
           </p>
-          <button
-            type="button"
-            className="rounded-md bg-[var(--hard-hat)] px-3 py-1.5 text-sm font-medium text-foreground hover:opacity-90"
-            onClick={() => void acquire()}
-          >
-            Edit
-          </button>
+          <div className="flex items-center gap-2">
+            {viewToggle}
+            <button
+              type="button"
+              className="rounded-md bg-[var(--hard-hat)] px-3 py-1.5 text-sm font-medium text-foreground hover:opacity-90"
+              onClick={() => void acquire()}
+            >
+              Edit
+            </button>
+          </div>
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           {autosave.status === "saving" ? (
             <p className="text-sm text-muted-foreground">Menyimpan…</p>
           ) : (
             <p className="text-sm text-muted-foreground">Tersimpan.</p>
           )}
-          <button
-            type="button"
-            className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted"
-            onClick={() => void release()}
-          >
-            Selesai
-          </button>
+          <div className="flex items-center gap-2">
+            {viewToggle}
+            <button
+              type="button"
+              disabled={finishing}
+              title="Selesai edit & simpan (Ctrl+S)"
+              className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50"
+              onClick={() => void handleDone()}
+            >
+              {finishing ? "Menyimpan…" : "Selesai"}
+            </button>
+          </div>
         </div>
       )}
 
@@ -148,22 +256,31 @@ export function DocumentEditor({
         </Banner>
       )}
 
-      <EditorContent
-        editor={editor}
-        className={`min-h-[50vh] rounded-lg border border-border bg-white p-6 text-sm leading-relaxed [&>*+*]:mt-4
-          [&_h1]:font-heading [&_h1]:text-xl [&_h1]:font-bold
-          [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-bold
-          [&_h3]:font-heading [&_h3]:text-base [&_h3]:font-bold
-          [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:mt-1
-          [&_table]:w-full [&_table]:border-collapse [&_table]:border [&_table]:border-border
-          [&_th]:border [&_th]:border-border [&_th]:bg-secondary [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-medium
-          [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_td]:align-top
-          [&_code]:rounded [&_code]:bg-secondary [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs
-          [&_pre]:overflow-x-auto
-          [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground
-          [&_hr]:border-border
-          [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4`}
-      />
+      {viewMode === "raw" && (
+        <RawMarkdownEditor
+          value={rawContent}
+          editable={editable}
+          onChange={handleRawChange}
+        />
+      )}
+      <div className={viewMode === "preview" ? undefined : "hidden"}>
+        <EditorContent
+          editor={editor}
+          className={`min-h-[50vh] rounded-lg border border-border bg-white p-6 text-sm leading-relaxed [&>*+*]:mt-4
+            [&_h1]:font-heading [&_h1]:text-xl [&_h1]:font-bold
+            [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-bold
+            [&_h3]:font-heading [&_h3]:text-base [&_h3]:font-bold
+            [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:mt-1
+            [&_table]:w-full [&_table]:border-collapse [&_table]:border [&_table]:border-border
+            [&_th]:border [&_th]:border-border [&_th]:bg-secondary [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-medium
+            [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_td]:align-top
+            [&_code]:rounded [&_code]:bg-secondary [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs
+            [&_pre]:overflow-x-auto
+            [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground
+            [&_hr]:border-border
+            [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4`}
+        />
+      </div>
     </div>
   );
 }

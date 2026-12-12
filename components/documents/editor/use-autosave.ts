@@ -34,33 +34,50 @@ export function useAutosave({
   const lastSavedRef = useRef<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const busyRef = useRef(false);
+  const inFlightRef = useRef<Promise<boolean> | null>(null);
   const conflictedRef = useRef(false);
   const [status, setStatus] = useState<AutosaveStatus>("idle");
 
-  const flush = useCallback(async () => {
-    const content = latestContentRef.current;
-    if (content === null || content === lastSavedRef.current) return;
-    busyRef.current = true;
-    setStatus("saving");
-    const result = await saveDocumentMd(
-      client,
-      documentId,
-      versionRef.current,
-      content,
-    );
-    busyRef.current = false;
-    if (result.ok) {
-      versionRef.current = result.version;
-      lastSavedRef.current = content;
-      setStatus("idle");
-      if (latestContentRef.current !== lastSavedRef.current) void flush();
-      return;
+  const flush = useCallback(async (): Promise<boolean> => {
+    if (inFlightRef.current) {
+      return inFlightRef.current;
     }
-    if (result.kind === "conflict") {
-      conflictedRef.current = true;
-      setStatus({ conflict: result.message });
-    } else {
-      setStatus({ network: result.message });
+    const run = (async () => {
+      while (
+        latestContentRef.current !== null &&
+        latestContentRef.current !== lastSavedRef.current
+      ) {
+        if (conflictedRef.current) return false;
+        const content = latestContentRef.current;
+        busyRef.current = true;
+        setStatus("saving");
+        const result = await saveDocumentMd(
+          client,
+          documentId,
+          versionRef.current,
+          content,
+        );
+        busyRef.current = false;
+        if (result.ok) {
+          versionRef.current = result.version;
+          lastSavedRef.current = content;
+          setStatus("idle");
+        } else if (result.kind === "conflict") {
+          conflictedRef.current = true;
+          setStatus({ conflict: result.message });
+          return false;
+        } else {
+          setStatus({ network: result.message });
+          return false;
+        }
+      }
+      return !conflictedRef.current;
+    })();
+    inFlightRef.current = run;
+    try {
+      return await run;
+    } finally {
+      inFlightRef.current = null;
     }
   }, [client, documentId]);
 
@@ -73,6 +90,15 @@ export function useAutosave({
     },
     [flush],
   );
+
+  /** Cancels any pending debounce timer and flushes unsaved edits immediately. */
+  const flushNow = useCallback(async (): Promise<boolean> => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    return flush();
+  }, [flush]);
 
   /** Retries immediately (banner action); a later keystroke also retries. */
   const retryNow = useCallback(() => {
@@ -103,6 +129,7 @@ export function useAutosave({
   return {
     status,
     queueSave,
+    flushNow,
     retryNow,
     reset,
     reload: () => router.refresh(),
