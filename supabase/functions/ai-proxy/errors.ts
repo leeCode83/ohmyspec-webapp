@@ -125,8 +125,24 @@ export function normalizeUpstreamError(error: unknown): {
   }
 
   const record = typeof error === "object" && error !== null
-    ? (error as { statusCode?: unknown; status?: unknown; message?: unknown })
+    ? (error as {
+      statusCode?: unknown;
+      status?: unknown;
+      message?: unknown;
+      lastError?: unknown;
+      cause?: unknown;
+    })
     : {};
+
+  // Unwrap AI SDK RetryError (lastError) or wrapped cause if outer error has no status.
+  if (
+    typeof record.statusCode !== "number" &&
+    typeof record.status !== "number" &&
+    (record.lastError || record.cause)
+  ) {
+    return normalizeUpstreamError(record.lastError ?? record.cause);
+  }
+
   const statusCode = typeof record.statusCode === "number"
     ? record.statusCode
     : typeof record.status === "number"
