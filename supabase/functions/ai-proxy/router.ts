@@ -1,5 +1,6 @@
 import { CORS_HEADERS, jsonError, normalizeUpstreamError } from "./errors.ts";
 import { handleChatRoute } from "./handlers/chat.ts";
+import { handleInlineRoute } from "./handlers/inline.ts";
 import { handleKeysRoute } from "./handlers/keys.ts";
 import type { AiProxyDeps } from "./types.ts";
 
@@ -47,6 +48,10 @@ export async function handleAiProxyRequest(
 
     if (subPath === "/chat") {
       return await handleChatRoute(req, caller, deps);
+    }
+
+    if (subPath === "/inline") {
+      return await handleInlineRoute(req, caller, deps);
     }
 
     return jsonError("NOT_FOUND", "Route not found", 404);
