@@ -1,6 +1,7 @@
 "use client";
 
 import { markdown } from "@codemirror/lang-markdown";
+import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
 import { useMemo } from "react";
@@ -14,12 +15,19 @@ export function RawMarkdownEditor({
   value,
   editable,
   onChange,
+  extraExtensions,
+  onViewReady,
 }: {
   value: string;
   editable: boolean;
   onChange?: (value: string) => void;
+  extraExtensions?: Extension[];
+  onViewReady?: (view: EditorView | null) => void;
 }) {
-  const extensions = useMemo(() => [markdown(), EditorView.lineWrapping], []);
+  const extensions = useMemo(
+    () => [markdown(), EditorView.lineWrapping, ...(extraExtensions ?? [])],
+    [extraExtensions],
+  );
 
   return (
     <div
@@ -40,6 +48,7 @@ export function RawMarkdownEditor({
           highlightActiveLineGutter: editable,
         }}
         onChange={onChange}
+        onCreateEditor={(view) => onViewReady?.(view)}
       />
     </div>
   );

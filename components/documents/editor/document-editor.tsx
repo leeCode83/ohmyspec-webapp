@@ -1,8 +1,11 @@
 "use client";
 
+import type { Extension } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
 import { EditorContent, useEditor } from "@tiptap/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { DocumentApplyController } from "@/lib/ai/safe-apply";
 import { createBrowserClient } from "@/lib/supabase/browser";
 import { Banner } from "./banner";
 import { documentExtensions } from "./extensions";
@@ -25,19 +28,41 @@ export function DocumentEditor({
   initialContentMd,
   initialVersion,
   initialLockedBy,
+  onControllerReady,
+  onSaved,
+  onEditorViewReady,
+  rawExtensions,
 }: {
   documentId: string;
   workspaceId: string;
   initialContentMd: string;
   initialVersion: number;
   initialLockedBy: string | null;
+  onControllerReady?: (controller: DocumentApplyController | null) => void;
+  onSaved?: (contentMd: string, version: number) => void;
+  onEditorViewReady?: (view: EditorView | null) => void;
+  rawExtensions?: Extension[];
 }) {
   const client = useMemo(() => createBrowserClient(), []);
-  const autosave = useAutosave({ client, documentId, initialVersion });
-  const [viewMode, setViewMode] = useState<ViewMode>("preview");
   const [rawContent, setRawContent] = useState(initialContentMd);
+  const lastPersistedRef = useRef(initialContentMd);
   const renderedContentRef = useRef(initialContentMd);
   const knownVersionRef = useRef(initialVersion);
+  const handleAutosaveSuccess = useCallback(
+    (contentMd: string, version: number) => {
+      knownVersionRef.current = version;
+      lastPersistedRef.current = contentMd;
+      onSaved?.(contentMd, version);
+    },
+    [onSaved],
+  );
+  const autosave = useAutosave({
+    client,
+    documentId,
+    initialVersion,
+    onSaved: handleAutosaveSuccess,
+  });
+  const [viewMode, setViewMode] = useState<ViewMode>("preview");
   const editableRef = useRef(false);
   const finishingRef = useRef(false);
   const [finishing, setFinishing] = useState(false);
@@ -56,6 +81,7 @@ export function DocumentEditor({
     (contentMd: string, version: number) => {
       if (editableRef.current) return;
       knownVersionRef.current = version;
+      lastPersistedRef.current = contentMd;
       setRawContent(contentMd);
       renderedContentRef.current = contentMd;
       editor?.commands.setContent(contentMd, { contentType: "markdown" });
@@ -99,11 +125,54 @@ export function DocumentEditor({
   useEffect(() => {
     if (initialVersion === knownVersionRef.current) return;
     knownVersionRef.current = initialVersion;
+    lastPersistedRef.current = initialContentMd;
     setRawContent(initialContentMd);
     renderedContentRef.current = initialContentMd;
     editor?.commands.setContent(initialContentMd, { contentType: "markdown" });
     autosave.reset(initialVersion);
   }, [editor, initialContentMd, initialVersion, autosave]);
+
+  const lockRef = useRef(lock);
+  const rawContentRef = useRef(rawContent);
+  useEffect(() => {
+    lockRef.current = lock;
+  }, [lock]);
+  useEffect(() => {
+    rawContentRef.current = rawContent;
+  }, [rawContent]);
+
+  useEffect(() => {
+    if (!onControllerReady) return;
+    const controller: DocumentApplyController = {
+      getSnapshot: () => ({
+        documentId,
+        version: knownVersionRef.current,
+        isDirty: rawContentRef.current !== lastPersistedRef.current,
+        lock: lockRef.current,
+      }),
+      acquireLock: async () => {
+        const ok = await acquire();
+        if (ok) return { ok: true };
+        const holder = lockRef.current;
+        return {
+          ok: false,
+          holderName: holder.holder === "other" ? holder.name : null,
+        };
+      },
+      releaseLock: release,
+      applySavedMarkdown: (markdown: string, newVersion: number) => {
+        knownVersionRef.current = newVersion;
+        lastPersistedRef.current = markdown;
+        setRawContent(markdown);
+        renderedContentRef.current = markdown;
+        editor?.commands.setContent(markdown, { contentType: "markdown" });
+        autosave.reset(newVersion);
+        onSaved?.(markdown, newVersion);
+      },
+    };
+    onControllerReady(controller);
+    return () => onControllerReady(null);
+  }, [onControllerReady, documentId, acquire, release, editor, autosave, onSaved]);
 
   const handleRawChange = useCallback(
     (nextValue: string) => {
@@ -261,6 +330,8 @@ export function DocumentEditor({
           value={rawContent}
           editable={editable}
           onChange={handleRawChange}
+          extraExtensions={rawExtensions}
+          onViewReady={onEditorViewReady}
         />
       )}
       <div className={viewMode === "preview" ? undefined : "hidden"}>

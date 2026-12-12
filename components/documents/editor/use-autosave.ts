@@ -23,10 +23,12 @@ export function useAutosave({
   client,
   documentId,
   initialVersion,
+  onSaved,
 }: {
   client: SupabaseClient;
   documentId: string;
   initialVersion: number;
+  onSaved?: (contentMd: string, version: number) => void;
 }) {
   const router = useRouter();
   const versionRef = useRef(initialVersion);
@@ -62,6 +64,7 @@ export function useAutosave({
           versionRef.current = result.version;
           lastSavedRef.current = content;
           setStatus("idle");
+          onSaved?.(content, result.version);
         } else if (result.kind === "conflict") {
           conflictedRef.current = true;
           setStatus({ conflict: result.message });
@@ -79,7 +82,7 @@ export function useAutosave({
     } finally {
       inFlightRef.current = null;
     }
-  }, [client, documentId]);
+  }, [client, documentId, onSaved]);
 
   const queueSave = useCallback(
     (contentMd: string) => {
